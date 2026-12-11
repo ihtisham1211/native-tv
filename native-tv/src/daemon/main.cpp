@@ -1597,7 +1597,10 @@ int main(int argc, char **argv) {
                 const char *inputDirectory = std::getenv("TVWEB_REMOTE_INPUT_DIRECTORY");
                 const char *inputDevicesPath = std::getenv("TVWEB_REMOTE_INPUT_DEVICES");
                 const char *inputLogPath = std::getenv("TVWEB_REMOTE_INPUT_LOG");
-                if (inputDirectory) remoteOptions.inputDirectory = inputDirectory;
+                if (inputDirectory) {
+                    remoteOptions.inputDirectory = inputDirectory;
+                    remoteOptions.sysInputDirectory.clear();
+                }
                 if (inputDevicesPath) remoteOptions.inputDevicesPath = inputDevicesPath;
                 if (inputLogPath) remoteOptions.inputLogPath = inputLogPath;
                 if (nativeRemoteInputConfigured && stateBridge) {

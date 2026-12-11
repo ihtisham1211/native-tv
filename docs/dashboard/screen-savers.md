@@ -31,7 +31,9 @@ A firmware update restores the LG default.
 
 On webOS 12 and later they are experimental: the tab shows a switch above the list that turns them on, after a warning, and until then only LG's default can be chosen. See [Experimental features](../administration/experimental.md) for why.
 
-**Start screen saver** asks the TV for its screen saver. Some TVs accept the request and then refuse it; a G3 on webOS 9.2.2 refused every one, its own idle screen saver included. There the dashboard opens the screen saver itself, unless something is playing full screen or playback cannot be checked. Any key on the remote, including Home and the coloured buttons, or a second press of the button closes it. A failed close leaves it tracked so another press can retry. The TV does not know about a screen saver opened this way: its power state stays On, in the dashboards and in Home Assistant, and watch time counts the app beneath it. The Screen Saver sensor does show it.
+**Start screen saver** asks the TV for its screen saver. It is greyed out, with the reason, on an HDMI input or Live TV, and while the screen is off, the TV is in standby or the panel is being compensated, where the TV refuses it. Some TVs accept the request and then refuse it; a G3 on webOS 9.2.2 refused every one, its own idle screen saver included. There the dashboard opens the screen saver itself, unless something is playing full screen or playback cannot be checked. Any key on the remote, including Home and the coloured buttons, or a second press of the button closes it. A failed close leaves it tracked so another press can retry. The TV does not know about a screen saver opened this way: its power state stays On, in the dashboards and in Home Assistant, and watch time counts the app beneath it. The Screen Saver sensor does show it.
+
+![Quick controls with the screen off: the Screensaver button greyed out](../screenshots/quick-controls-screen-off.png){ width="280" }
 
 ![Screen savers tab: the list of screen savers with LG default marked In use, and Start screen saver beside it](../screenshots/screen-savers.png)
 

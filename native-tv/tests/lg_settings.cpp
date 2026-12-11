@@ -127,7 +127,7 @@ int main() {
 
         const LgSettingWrite balance = lgSettingWrite(Json::parse(R"({"id":"audioBalance","value":-5})"));
         assert(balance.valid && balance.category == "sound");
-        assert(balance.storedValue.isString() && balance.storedValue.string() == "-5");
+        assert(balance.storedValue.isNumber() && balance.storedValue.number() == -5);
         assert(!lgSettingWrite(Json::parse(R"({"id":"audioBalance","value":51})")).valid);
     }
 
@@ -218,7 +218,7 @@ int main() {
             const LgSettingWrite write = lgSettingWrite(Json::parse(
                 std::string("{\"id\":\"") + id + "\",\"value\":" + (std::string(id) == "audioBalance" ? "-5.0" : "11.0") + "}"));
             assert(write.valid);
-            assert(write.storedValue.dump() == (std::string(id) == "audioBalance" ? "\"-5\"" : "11"));
+            assert(write.storedValue.dump() == (std::string(id) == "audioBalance" ? "-5" : "11"));
         }
         const Json current = Json::parse(R"({"min":0,"max":20})");
         assert(lgSettingsRestoreWrite("blackStabilizer", Json::numeric(7), current).storedValue.dump() == "7");

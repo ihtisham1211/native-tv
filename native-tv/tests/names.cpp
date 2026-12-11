@@ -122,6 +122,10 @@ int main() {
         named(soundOutput("usb_speaker"), "Usb Speaker", "usb_speaker", "Unknown sound output");
         named(audioCodec(Json::text("EAC3")), "Dolby Digital Plus", "eac3", "Audio codec map");
         named(audioCodec(Json::text("alac")), "ALAC", "alac", "Unknown audio codec");
+        named(audioCodec(Json::text("LX_AUD_CODEC_EAC3ATMOS")), "Dolby Digital Plus", "eac3atmos",
+              "Driver prefix and an alias");
+        for (const char *nothing : {"none", "NONE", "(null)", " unknown ", "NO_AUDIO", "--", ""})
+            check(!audioCodec(Json::text(nothing)).isObject(), "No codec for audiod's placeholders");
         check(!audioImmersive(Json::text("none")).valid() &&
                   audioImmersive(Json::text("DOLBY_ATMOS"))["display"].string() == "Dolby Atmos" &&
                   audioImmersive(Json::text("dtsx"))["label"].string() == "dts_x",

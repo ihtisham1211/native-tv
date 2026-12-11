@@ -1627,6 +1627,7 @@
 "ss.inUse": {"text": "En uso", "from": "In use"},
 "ss.onlyInApps": {"text": "El salvapantallas solo puede iniciarse con una app webOS en ejecución, no desde un HDMI ni desde TV en directo.", "from": "The screen saver can only be started while a webOS app is running, not from an HDMI input or Live TV."},
 "ss.readFailed": {"text": "No se pudieron leer los salvapantallas", "from": "Could not read the screen savers"},
+"ss.screenOff": {"text": "El salvapantallas solo puede iniciarse con la pantalla encendida.", "from": "The screen saver can only be started while the screen is on."},
 "ss.showNow": {"text": "Mostrar ahora", "from": "Show it now"},
 "ss.slowSwitch": {"text": "En esta TV, cambiar al valor de LG o volver a él tarda un minuto, y la pantalla se queda oscura durante el proceso. ", "from": "On this TV, switching to or from the LG default takes about a minute, and the screen goes dark while it does."},
 "ss.start": {"text": "Iniciar salvapantallas", "from": "Start screen saver"},

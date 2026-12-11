@@ -292,6 +292,12 @@ const Json &catalogueData() {
     "cat": "oled"
   },
   {
+    "id": "oled_gsr_stress_count",
+    "type": "sensor",
+    "name": "GSR Stress Events",
+    "cat": "oled"
+  },
+  {
     "id": "oled_failure_alerts",
     "type": "sensor",
     "name": "Panel Maintenance Alerts",
@@ -766,7 +772,7 @@ HaEntityFilterResult filterHaEntityCatalogue(const Json &catalogue,
         "oled_hours_until_compensation", "oled_compensation_status",
         "oled_hours_since_refresher", "oled_hours_until_refresher",
         "oled_refresher_status", "oled_short_cycles", "oled_refresher_cycles",
-        "oled_failure_alerts", "oled_asbl_dimmer", "oled_cell_type",
+        "oled_failure_alerts", "oled_gsr_stress_count", "oled_asbl_dimmer", "oled_cell_type",
         "tcon_firmware", "oled_screen_shift", "oled_logo_dimming",
         "pixel_refresher_schedule"
     };

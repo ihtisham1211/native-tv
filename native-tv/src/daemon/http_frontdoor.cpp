@@ -17066,6 +17066,7 @@ void HttpFrontDoor::handleHomeRecentAppsPost(HttpExchange &exchange) const {
             return;
         }
         if (action == "open") {
+            if (HomeOrchestrator *orchestrator = homeOrchestrator()) orchestrator->cancelWake();
             Json launch = Json::object();
             launch.set("id", Json::text(id));
             LunaReply launchReply;
@@ -17547,6 +17548,7 @@ void HttpFrontDoor::handleHomeOpenPost(HttpExchange &exchange) const {
         return;
     }
 
+    if (HomeOrchestrator *orchestrator = homeOrchestrator()) orchestrator->cancelWake();
     if (resolved.action == "launch") {
         Json launchPayload = Json::object();
         launchPayload.set("id", Json::text(resolved.appId));
