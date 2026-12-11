@@ -519,8 +519,8 @@ Json dashboardRow(const DashboardRow &definition, const Json &settings,
         row.set("on", Json::flag(definition.storeAsBoolean
             ? value.isBoolean() && value.boolean()
             : value.isString() && value.string() == "on"));
-    } else if (definition.kind == Kind::Number && value.isString()) {
-        // LG's factory values read back as text ("0") though it writes numbers.
+    } else if (std::string(definition.id) == "audioBalance") {
+        // Its factory value reads back as text ("0"), though LG writes a number.
         row.set("value", jsNumber(value));
     } else {
         row.set("value", value);
