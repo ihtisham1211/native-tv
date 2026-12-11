@@ -591,7 +591,11 @@ async function tick() {
     if (!isOledSet && activeTab === 'oledcare') showTab('control');
 
     const ssOnInput = /^hdmi[1-4]$/.test(d.app || '') || d.app === 'livetv';
-    refuseScreensaver(q('btn_ss'), ssOnInput ? SS_ONLY_IN_APPS : '');
+    // In standby, with the screen off or while the panel is compensating, the TV
+    // refuses with "Invalid State change Request".
+    const ssStartRefused = isComp || isStandby || isScreenOff ? SS_SCREEN_OFF
+      : ssOnInput ? SS_ONLY_IN_APPS : '';
+    refuseScreensaver(q('btn_ss'), ssStartRefused);
     /* Same control on the Screensaver tab, where it says which way it will go:
        there is one command and the TV decides, so the label follows the TV. */
     if (q('ss-toggle')) {
@@ -605,7 +609,7 @@ async function tick() {
       refuseScreensaver(q('ss-toggle'),
         !ssWritable ? t('common.controlsOff', 'Controls are disabled in config.json.')
         : ssSwitching ? SS_SWITCHING
-        : (ssOnInput && !ssOn) ? SS_ONLY_IN_APPS : '');
+        : !ssOn ? ssStartRefused : '');
     }
 
     if (d.picture) {

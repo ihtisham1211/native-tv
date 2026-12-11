@@ -68,9 +68,9 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    check(haDiscoveryTemplates().size() == 114,
+    check(haDiscoveryTemplates().size() == 115,
           "discovery templates do not cover all current entities");
-    check(baseline.publish.size() == 114,
+    check(baseline.publish.size() == 115,
           "baseline discovery batch changed the published entity count");
     check(baseline.clear.size() == 6,
           "baseline discovery batch did not clear every retired entity");
@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
         "{\"name\":\"Living Room\",\"model\":\"OLED C2\","
         "\"manufacturer\":\"LG\",\"sw_version\":\"webOS 9\"}");
     const HaDiscoveryBatch filtered = buildHaDiscoveryBatch(custom);
-    check(filtered.publish.size() == 109,
+    check(filtered.publish.size() == 110,
           "capability and user configuration filters changed the entity set");
     check(filtered.publish.front().topic == "ha/sensor/living_room/soc_temperature/config",
           "custom discovery prefix or device id was not applied");

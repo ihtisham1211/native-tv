@@ -61,7 +61,6 @@ struct DashboardRow {
     unsigned port;
     const char *column;
     const char *unless;
-    bool storeAsString;
     // A switch LG stores as true or false rather than "on" or "off".
     bool storeAsBoolean;
     // LG's own start-up writes this one on again, so an off chosen here is put back.
@@ -75,7 +74,7 @@ struct DashboardRow {
                  const Choice *choicesValue = nullptr, size_t choiceCountValue = 0,
                  bool greyableValue = false, unsigned portValue = 0,
                  const char *columnValue = nullptr, const char *unlessValue = nullptr,
-                 bool storeAsStringValue = false, bool storeAsBooleanValue = false,
+                 bool storeAsBooleanValue = false,
                  bool holdsOffValue = false)
         : id(idValue), section(sectionValue), category(categoryValue), key(keyValue),
           kind(kindValue), minimum(minimumValue), maximum(maximumValue),
@@ -83,7 +82,7 @@ struct DashboardRow {
           descriptionKey(descriptionKeyValue), description(descriptionValue),
           choices(choicesValue), choiceCount(choiceCountValue),
           greyable(greyableValue), port(portValue), column(columnValue),
-          unless(unlessValue), storeAsString(storeAsStringValue),
+          unless(unlessValue),
           storeAsBoolean(storeAsBooleanValue), holdsOff(holdsOffValue) {}
 };
 
@@ -184,11 +183,11 @@ const DashboardRow kDashboardRows[] = {
     {"dbgLogUpload", "uploads", "option", "dbgLogUpload", Kind::Switch, 0, 0,
      "srv.lgs.dbgLogUpload", "Debug log upload", "srv.lgs.dbgLogUpload.desc",
      "Lets the TV send its debug logs to LG. Some TVs switch it back on at each start; an off chosen here is kept. Not in LG's own menus.",
-     nullptr, 0, false, 0, nullptr, nullptr, false, true, true},
+     nullptr, 0, false, 0, nullptr, nullptr, true, true},
     {"faultLogUpload", "uploads", "option", "faultLogUpload", Kind::Switch, 0, 0,
      "srv.lgs.faultLogUpload", "Fault log upload", "srv.lgs.faultLogUpload.desc",
      "Lets the TV send crash and fault reports to LG. Not in LG's own menus.",
-     nullptr, 0, false, 0, nullptr, nullptr, false, true, true},
+     nullptr, 0, false, 0, nullptr, nullptr, true, true},
 
     {"screenSaverTimer", "screensaver", "option", "screenSaverTimer", Kind::Choice, 0, 0,
      "srv.lgs.screenSaverTimer", "Start after", "srv.lgs.screenSaverTimer.desc",
@@ -211,8 +210,7 @@ const DashboardRow kDashboardRows[] = {
      sizeof(kDigitalOutputChoices) / sizeof(kDigitalOutputChoices[0])},
     {"audioBalance", "sound", "sound", "audioBalance", Kind::Number, -50, 50,
      "srv.lgs.audioBalance", "Balance", "srv.lgs.audioBalance.desc",
-     "Between the left and right TV speakers, and only those. At 0 both play at the same level.",
-     nullptr, 0, false, 0, nullptr, nullptr, true},
+     "Between the left and right TV speakers, and only those. At 0 both play at the same level."},
     {"autoVolume", "sound", "sound", "autoVolume", Kind::Switch, 0, 0,
      "srv.lgs.autoVolume", "Automatic volume", "srv.lgs.autoVolume.desc",
      "Keeps the volume level when switching channels. LG calls this Automatic Volume Adjustment."},
@@ -521,7 +519,8 @@ Json dashboardRow(const DashboardRow &definition, const Json &settings,
         row.set("on", Json::flag(definition.storeAsBoolean
             ? value.isBoolean() && value.boolean()
             : value.isString() && value.string() == "on"));
-    } else if (definition.storeAsString) {
+    } else if (definition.kind == Kind::Number && value.isString()) {
+        // LG's factory values read back as text ("0") though it writes numbers.
         row.set("value", jsNumber(value));
     } else {
         row.set("value", value);
@@ -670,8 +669,9 @@ LgSettingWrite lgSettingWrite(const Json &value) {
             std::floor(selected.number()) != selected.number() ||
             selected.number() < row->minimum || selected.number() > row->maximum)
             return write;
-        write.storedValue = row->storeAsString
-            ? Json::text(std::to_string(static_cast<int>(selected.number()))) : wholeNumber(selected);
+        // A number, not text: webOS 9.2's audiooutputd reads audioBalance with
+        // asNumber<int>() and applies 0 for a string (upstream Glasshouse #1961, C2).
+        write.storedValue = wholeNumber(selected);
     }
     write.valid = true;
     write.error.clear();
@@ -769,9 +769,7 @@ LgSettingWrite lgSettingsRestoreWrite(const std::string &id,
         value.number() < minimum || value.number() > maximum)
         return write;
 
-    const bool storeAsString = dashboard && dashboard->storeAsString;
-    write.storedValue = storeAsString
-        ? Json::text(std::to_string(static_cast<int>(value.number()))) : wholeNumber(value);
+    write.storedValue = wholeNumber(value);
     write.valid = true;
     write.error.clear();
     return write;

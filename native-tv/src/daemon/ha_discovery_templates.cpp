@@ -1329,6 +1329,33 @@ const Json &templates() {
   },
   {
     "type": "sensor",
+    "id": "oled_gsr_stress_count",
+    "conf": {
+      "name": "OLED GSR Stress Events",
+      "state_topic": "tv/telemetry",
+      "value_template": "{{ (value_json.get('oled') or {}).get('gsr_stress_count') if value_json.get('oled') and (value_json.get('oled') or {}).get('gsr_stress_count') is not none else none }}",
+      "state_class": "total_increasing",
+      "entity_category": "diagnostic",
+      "icon": "mdi:counter",
+      "unique_id": "lg_tv_oled_gsr_stress_count",
+      "default_entity_id": "sensor.lg_tv_oled_gsr_stress_count",
+      "device": {
+        "identifiers": [
+          "lg_tv"
+        ],
+        "name": "LG webOS TV",
+        "model": "webOS TV",
+        "manufacturer": "LG",
+        "sw_version": "webOS (tvweb)"
+      },
+      "availability_topic": "tv/status",
+      "availability_template": "{{ 'offline' if value == 'offline' else 'online' }}",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  },
+  {
+    "type": "sensor",
     "id": "oled_failure_alerts",
     "conf": {
       "name": "OLED Compensation Failures",

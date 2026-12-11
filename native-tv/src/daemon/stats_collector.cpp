@@ -1076,11 +1076,13 @@ Json StatsCollector::collect(const Json &system) {
             if (good(property)) {
                 soundFormatSupported_ = 1;
                 const Json prop = property["audioInputProperty"].isArray() ? property["audioInputProperty"][0] : Json();
-                if (!prop.isObject() || !service::javascriptTruthy(prop["codec"])) {
+                const Json codec = prop.isObject() && service::javascriptTruthy(prop["codec"])
+                    ? names::audioCodec(prop["codec"]) : Json();
+                if (!codec.isObject()) {
                     lastSoundInput_ = Json();
                 } else {
                     Json input = Json::object();
-                    input.set("codec", names::audioCodec(prop["codec"])["display"]);
+                    input.set("codec", codec["display"]);
                     input.set("codec_raw", Json::text(service::javascriptString(prop["codec"])));
                     const Json immersive = names::audioImmersive(prop["immersive"]);
                     if (immersive.isObject()) {

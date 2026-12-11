@@ -217,9 +217,14 @@ void RemoteButtonsReader::run() {
         std::set<std::string> openPaths;
         for (const auto &device : devices)
             openPaths.insert(device.second.path);
+        const bool sysfs = !options_.sysInputDirectory.empty() &&
+                           access(options_.sysInputDirectory.c_str(), R_OK) == 0;
         for (unsigned index = 0; index < 16; ++index) {
             const std::string path = eventPath(options_.inputDirectory, index);
             if (openPaths.count(path))
+                continue;
+            if (sysfs &&
+                access(eventPath(options_.sysInputDirectory, index).c_str(), F_OK) != 0)
                 continue;
             const int fd = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
             if (fd >= 0)

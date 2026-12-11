@@ -2104,3 +2104,25 @@ the keys `lgLogoDisplay`, `ueiEnable` and one that does not exist answered
 missing key did the same. A `returnValue: false` from this service is
 therefore not an empty answer. Older webOS versions were not checked, so the
 stats read still asks for keys that may be missing on their own.
+
+## Findings from Glasshouse, December 2026
+
+[Glasshouse](https://github.com/rorygallagher2024/glasshouse) measured these on
+its contributors' TVs (its #1961, #1682, #1687 and #1792); Native Tv has not
+repeated them on a TV.
+
+- **Balance and the AV sync delays take numbers.** `audioBalance` and the
+  `avSync*` delays read back from `getSystemSettings` as text (`"0"`), but LG's
+  Settings writes them as JSON numbers (webOS 4.4.3, B8; webOS 9.2.2, C2). On
+  the C2, audiooutputd reads them with `pbnjson::JValue::asNumber<int>()`: a
+  string logs a pbnjson error and the amplifier gets 0.
+- **LG Channels needs `cdpsvc.lgtvcommon.com`.** It is LG Channels' content API;
+  blocked, its `/dashboard` and `/gnb` calls fail and the app shows NH501.
+- **The ad servers take LG's macro-regions.** A C1 (webOS 6.5) looked up
+  `eu7.info.lgsmartad.com`; LG's SDP names use `eu7`, `af`, `as`, `la`, `me`
+  and `na` besides `aic`, `eic`, `kic` and `eu`.
+- **Opening an empty input node runs modprobe.** webOS makes `/dev/input/event0`
+  to `event15` whether or not a device is behind each, and opening one with none
+  has the kernel run modprobe for its driver: 1.6 times a second on a B8 and 1.2
+  on a C2 with a retry every 5 s. `/sys/class/input` lists only the devices
+  there are.
