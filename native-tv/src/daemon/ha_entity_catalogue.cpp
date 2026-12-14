@@ -220,6 +220,12 @@ const Json &catalogueData() {
     "cat": "controls"
   },
   {
+    "id": "power_switch",
+    "type": "switch",
+    "name": "Power Switch",
+    "cat": "controls"
+  },
+  {
     "id": "power",
     "type": "binary_sensor",
     "name": "Power",

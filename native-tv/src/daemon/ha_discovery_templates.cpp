@@ -2469,6 +2469,34 @@ const Json &templates() {
   },
   {
     "type": "switch",
+    "id": "power_switch",
+    "conf": {
+      "name": "TV Power",
+      "command_topic": "tv/command/power_switch",
+      "state_topic": "tv/telemetry",
+      "value_template": "{{ \"OFF\" if value_json.get('tvOff') else \"ON\" }}",
+      "payload_on": "ON",
+      "payload_off": "OFF",
+      "icon": "mdi:power",
+      "unique_id": "lg_tv_power_switch",
+      "default_entity_id": "switch.lg_tv_power_switch",
+      "device": {
+        "identifiers": [
+          "lg_tv"
+        ],
+        "name": "LG webOS TV",
+        "model": "webOS TV",
+        "manufacturer": "LG",
+        "sw_version": "webOS (tvweb)"
+      },
+      "availability_topic": "tv/status",
+      "availability_template": "{{ 'online' if value in ['online', 'off'] else 'offline' }}",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  },
+  {
+    "type": "switch",
     "id": "piccap",
     "conf": {
       "name": "PicCap Capture",
