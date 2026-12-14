@@ -13243,6 +13243,10 @@ class DaemonRuntimeTests(unittest.TestCase):
                 path = systemRoot / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(contents)
+            # An admin PIN is set. A broker message has no admin session to send, and MQTT
+            # commands do not ask for one (docs/administration/security.md).
+            (root / "admin-pin.json").write_text(json.dumps({
+                "salt": "00" * 16, "hash": "0" * 64, "iterations": 1}))
             config.write_text(json.dumps({
                 "host": "127.0.0.1", "port": publicPort, "token": token,
                 "allowPower": True,
@@ -13448,6 +13452,28 @@ class DaemonRuntimeTests(unittest.TestCase):
                 self.assertTrue(
                     thermalCleared,
                     "native discovery did not clear an entity after its capability disappeared")
+
+                # Home Assistant's Power Off button, with the admin PIN set.
+                powerOffTopic = b"migration_native/command/powerOff"
+                publishBody = (bytes([(len(powerOffTopic) >> 8) & 0xff,
+                                      len(powerOffTopic) & 0xff]) +
+                               powerOffTopic + b"PRESS")
+                brokerClient["socket"].sendall(b"\x30" + bytes([len(publishBody)]) +
+                                               publishBody)
+                routedPowerOff = False
+                commandDeadline = time.monotonic() + 5
+                while time.monotonic() < commandDeadline and not routedPowerOff:
+                    for line in details.read_text().splitlines():
+                        try:
+                            call = json.loads(line)
+                        except ValueError:
+                            continue
+                        if call.get("uri") == "com.webos.service.tvpower/power/powerOff":
+                            routedPowerOff = True
+                            break
+                    time.sleep(0.05)
+                self.assertTrue(routedPowerOff,
+                                "an MQTT power off was refused for want of an admin session")
                 self.assertFalse(brokerErrors, "fake broker failed: %s" % brokerErrors)
             finally:
                 if process.poll() is None:

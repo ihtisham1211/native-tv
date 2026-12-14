@@ -10096,7 +10096,7 @@ Json HttpFrontDoor::executeMqttControl(const Json &payload) const {
     request.contentLength = static_cast<long long>(body.size());
     request.headers.push_back({"Content-Type", "application/json"});
     HttpExchange exchange(std::move(request), body);
-    setControl(exchange);
+    setControl(exchange, true);
     // As handle() does for the dashboard's writes: this one does not pass through it.
     if (exchange.responseStatus() >= 200 && exchange.responseStatus() < 300)
         invalidateStatsAfterWrite();
@@ -11722,7 +11722,7 @@ void HttpFrontDoor::setDashboardSettings(HttpExchange &exchange) const {
     respond(200, response);
 }
 
-void HttpFrontDoor::setControl(HttpExchange &exchange) const {
+void HttpFrontDoor::setControl(HttpExchange &exchange, bool fromMqtt) const {
     if (!exchange.setBodyLimit(16384)) {
         sendSetupError(exchange, 413, "request body too large", true);
         return;
@@ -11771,7 +11771,7 @@ void HttpFrontDoor::setControl(HttpExchange &exchange) const {
         return;
     }
     const std::string action = payload.isObject() ? payload["action"].string() : "";
-    if (adminControlAction(action) && !adminAllowed(exchange))
+    if (!fromMqtt && adminControlAction(action) && !adminAllowed(exchange))
         return;
     const Json setting = payload["value"];
     const bool screensaverTimer = action == "lgSetting" && setting["id"].string() == "screenSaverTimer";
@@ -19115,7 +19115,7 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
         return;
     }
     if (request.uri == "/api/control" && request.method == "POST") {
-        setControl(exchange);
+        setControl(exchange, false);
         return;
     }
     if (request.uri == "/api/home/beat" && request.method == "POST") {
