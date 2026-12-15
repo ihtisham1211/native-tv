@@ -313,7 +313,7 @@ Json homeCatalogueDevices(const Json &deviceReply) {
             entry.set("id", Json::text(input));
             entry.set("name", Json::text("HDMI " + std::to_string(port)));
             entry.set("input", Json::text(input));
-            entry.set("port", Json::numeric(port));
+            entry.set("port", Json::integer(port));
             entry.set("via", Json::parse("null"));
             entry.set("address", Json::parse("null"));
             entry.set("unused", Json::flag(true));
@@ -334,7 +334,7 @@ Json homeCatalogueDevices(const Json &deviceReply) {
                                              ? jsString(device["label"])
                                              : "HDMI " + std::to_string(port)));
             entry.set("input", Json::text(input));
-            entry.set("port", Json::numeric(port));
+            entry.set("port", Json::integer(port));
             entry.set("via", Json::parse("null"));
             entry.set("address", Json::parse("null"));
             result.add(entry);
@@ -350,7 +350,7 @@ Json homeCatalogueDevices(const Json &deviceReply) {
             entry.set("id", Json::text(input + ":" + slug(name)));
             entry.set("name", Json::text(name));
             entry.set("input", Json::text(input));
-            entry.set("port", Json::numeric(port));
+            entry.set("port", Json::integer(port));
             entry.set("via", sub["depth"].number() > 1 && !top.empty() && top != name
                                  ? Json::text(top)
                                  : Json::parse("null"));
