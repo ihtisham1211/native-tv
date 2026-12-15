@@ -17549,6 +17549,10 @@ void HttpFrontDoor::handleHomeOpenPost(HttpExchange &exchange) const {
         apps = homeCatalogueAppsSnapshot();
     } else if (kind == "dev") {
         devices = homeCatalogueDevicesSnapshot();
+        if (id == "livetv") {
+            bool tunerAvailable = false;
+            devices = service::homeDevicesWithLiveTv(devices, homeChannelSnapshot(tunerAvailable));
+        }
     } else if (kind == "ch") {
         bool tunerAvailable = false;
         channels = homeChannelSnapshot(tunerAvailable);

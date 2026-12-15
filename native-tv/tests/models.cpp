@@ -65,6 +65,16 @@ int main() {
         auto inputs = homeRows("inputs", catalogue, Json(), Json());
         check(inputs[0].cards[0].command.body["kind"].string() == "dev",
               "Input launch uses the existing API contract");
+        {
+            Json withTuner = Json::parse(catalogue.dump());
+            withTuner["devices"].add(Json::parse(R"({"id":"livetv","name":"Live TV","input":"livetv"})"));
+            withTuner["order"]["dev"].add(Json::text("livetv"));
+            auto tuner = homeRows("inputs", withTuner, Json(), Json())[0].cards;
+            check(tuner.size() == 2 && tuner[0].subtitle == "HDMI 1" && tuner[1].id == "livetv" &&
+                      tuner[1].title == "Live TV" && tuner[1].subtitle.empty() &&
+                      tuner[1].command.body["id"].string() == "livetv",
+                  "The tuner is an input card named Live TV, with no port under its name");
+        }
         Json byKind = Json::parse(
             R"({"apps":[{"id":"a","title":"Alpha","kind":"video"},{"id":"b","title":"Beta","kind":"tools"},{"id":"c","title":"Gamma","kind":"video"}],"devices":[],"channels":[],"order":{"app":["a","b","c"],"dev":[],"ch":[]},"kinds":[{"key":"tools","label":"Tools"},{"key":"video","label":"Movies & TV"}],"layout":{"rows":["app"],"hidden":{"app":[]},"sort":{"app":"kind"},"showLgHome":false},"sources":{"channels":0}})");
         auto kinds = homeRows("apps", byKind, Json(), Json());

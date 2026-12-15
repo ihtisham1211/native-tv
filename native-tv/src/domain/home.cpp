@@ -157,9 +157,11 @@ CardRow catalogueRow(const std::string &kind, const Json &catalogue, const Json 
         card.title = id == "lg-home" ? "LG Home" : item["title"].string(item["name"].string(id));
         if (kind == "app" && id != "lg-home")
             card.image = "app:" + id;
+        // A device with no port is the tuner (Live TV), which has nothing to say under its name.
         if (kind == "dev")
-            card.subtitle =
-                item["unused"].boolean() ? "Nothing connected" : "HDMI " + item["port"].string();
+            card.subtitle = item["unused"].boolean()        ? "Nothing connected"
+                            : item["port"].string().empty() ? ""
+                                                            : "HDMI " + item["port"].string();
         if (kind == "ch") {
             card.subtitle = item["number"].string();
             Json programme = guide[id][static_cast<size_t>(0)];

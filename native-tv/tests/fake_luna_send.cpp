@@ -918,6 +918,35 @@ int main(int argc, char **argv) {
         }
         reply.set("returnValue", Json::flag(true));
         reply.set(points ? "launchPoints" : "apps", list);
+    } else if (mode == "emulator" && uri == "com.webos.service.eim/getAllInputStatus") {
+        // scripts/emulate-tv.js: a console on HDMI 1, nothing on HDMI 2 to 4.
+        Json devices = Json::array();
+        for (int port = 1; port <= 4; ++port) {
+            Json device = Json::object();
+            device.set("id", Json::text("HDMI_" + std::to_string(port)));
+            device.set("connected", Json::flag(port == 1));
+            if (port == 1)
+                device.set("label", Json::text("Console"));
+            devices.add(device);
+        }
+        reply.set("returnValue", Json::flag(true));
+        reply.set("devices", devices);
+    } else if (mode == "emulator" &&
+               uri == "com.webos.service.apiadapter/tv/getChannelList") {
+        // The tuner's channels: the three emulate-tv.js puts on Home.
+        Json channels = Json::array();
+        const char *const list[][3] = {{"1_1_1_0_0_0_0", "1", "BBC One HD"},
+                                       {"1_1_2_0_0_0_0", "2", "BBC Two HD"},
+                                       {"1_1_3_0_0_0_0", "3", "ITV1 HD"}};
+        for (const auto &entry : list) {
+            Json channel = Json::object();
+            channel.set("channelId", Json::text(entry[0]));
+            channel.set("channelNumber", Json::text(entry[1]));
+            channel.set("channelName", Json::text(entry[2]));
+            channels.add(channel);
+        }
+        reply.set("returnValue", Json::flag(true));
+        reply.set("channelList", channels);
     } else if (mode == "sam-rescan" &&
                uri == "com.webos.applicationManager/launch") {
         reply.set("returnValue", Json::flag(true));
