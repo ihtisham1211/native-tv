@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -68,12 +69,21 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    check(haDiscoveryTemplates().size() == 115,
+    check(haDiscoveryTemplates().size() == 116,
           "discovery templates do not cover all current entities");
-    check(baseline.publish.size() == 115,
+    check(baseline.publish.size() == 116,
           "baseline discovery batch changed the published entity count");
     check(baseline.clear.size() == 6,
           "baseline discovery batch did not clear every retired entity");
+    // The deprecated Power On and Power Off buttons stay beside the power switch
+    // until a later release, so automations that press them keep working.
+    std::set<std::string> publishedTopics;
+    for (const auto &message : baseline.publish)
+        publishedTopics.insert(message.topic);
+    check(publishedTopics.count("homeassistant/button/lg_tv/power_on/config") &&
+              publishedTopics.count("homeassistant/button/lg_tv/power_off/config") &&
+              publishedTopics.count("homeassistant/switch/lg_tv/power_switch/config"),
+          "the power switch and the deprecated Power On and Power Off buttons are not all published");
     check(baseline.publish.front().topic ==
               "homeassistant/sensor/lg_tv/soc_temperature/config",
           "baseline discovery topic changed");
@@ -119,7 +129,7 @@ int main(int argc, char **argv) {
           "custom state topic prefix was not applied");
     check(filtered.publish.front().payload.find("OLED C2") != std::string::npos,
           "custom device metadata was not applied");
-    check(filtered.clear.size() == 11,
+    check(filtered.clear.size() == 12,
           "withheld and retired discovery topics were not scheduled for cleanup");
     check(haDefaultEntityId("sensor", " Living Room!TV ", "cpu_load") ==
               "sensor.living_room_tv_cpu_load",

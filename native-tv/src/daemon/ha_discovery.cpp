@@ -306,8 +306,10 @@ bool explicitlyIncluded(const Json &entity, const HaDiscoveryOptions &options,
     const std::string id = entity["id"].string();
     if (options.applyCapabilities && !allowed.count(type + "." + id))
         return false;
-    if (!options.allowPower && type == "button" &&
-        (id == "restart" || id == "power_off" || id == "power_on"))
+    if (!options.allowPower &&
+        ((type == "button" &&
+          (id == "restart" || id == "power_off" || id == "power_on")) ||
+         (type == "switch" && id == "power_switch")))
         return false;
     if (!options.piccap && type == "switch" && id == "piccap")
         return false;
