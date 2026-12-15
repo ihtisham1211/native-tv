@@ -379,7 +379,9 @@ class HttpFrontDoor {
     Json collectLgSettingsData(const std::vector<std::string> &sections) const;
     Json lgSettingsInputNames() const;
     void invalidateLgSettingsCache() const;
-    void setControl(HttpExchange &exchange) const;
+    // fromMqtt: the command came from the broker, which has no admin session to send, so
+    // the admin PIN does not apply (executeMqttControl).
+    void setControl(HttpExchange &exchange, bool fromMqtt) const;
     void setConsentControl(HttpExchange &exchange, const Json &value) const;
     void setAcrControl(HttpExchange &exchange, const Json &value) const;
     void setLgAdsControl(HttpExchange &exchange, const Json &value) const;
