@@ -41,6 +41,9 @@ int main() {
         ]})"));
     assert(devices.isArray() && devices.size() == 3);
     assert(devices[0]["id"].string() == "hdmi1" && devices[0]["unused"].boolean());
+    // The port as a whole number: the TV app shows its text, which for a double is "1.0".
+    assert(devices[0]["port"].string() == "1" && devices[1]["port"].string() == "2");
+    assert(devices.dump().find("\"port\":1,") != std::string::npos);
     assert(devices[1]["id"].string() == "hdmi2:av-receiver");
     assert(devices[1]["address"].string() == "1.0.0.0");
     assert(devices[2]["id"].string() == "hdmi2:game-console");
