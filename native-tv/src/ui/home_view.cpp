@@ -296,7 +296,8 @@ void rows(kit::Paint paint, const Frame &frame, float top = 0) {
                 tile.sub = device ? (unused ? "Not connected" : card.title) : card.subtitle;
                 if (tile.sub == tile.name)
                     tile.sub.clear();
-                tile.icon = device ? "hdmi" : "tv";
+                // The tuner (Live TV) is the one device without a port.
+                tile.icon = device && !card.data["port"].string("").empty() ? "hdmi" : "tv";
                 tile.unused = unused;
                 tile.focus = focus;
                 tile.enter = enter;

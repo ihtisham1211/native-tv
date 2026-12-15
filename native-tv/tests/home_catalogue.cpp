@@ -86,5 +86,25 @@ int main() {
     assert(withoutChannels["channels"].size() == 0);
     assert(!withoutChannels["sources"]["channels"].valid());
 
+    // The tuner is one more input after the HDMI ports while the TV has channels, opened as
+    // com.webos.app.livetv; the daemon's cached list it is added to stays as it was.
+    assert(catalogue["devices"].size() == 4);
+    const Json liveTv = catalogue["devices"][3];
+    assert(liveTv["id"].string() == "livetv" && liveTv["name"].string() == "Live TV" &&
+           liveTv["input"].string() == "livetv" && !liveTv.has("port") &&
+           !liveTv["unused"].boolean());
+    assert(catalogue["order"]["dev"].size() == 4 &&
+           catalogue["order"]["dev"][3].string() == "livetv");
+    assert(devices.size() == 3);
+    assert(withoutChannels["devices"].size() == 3 && withoutChannels["order"]["dev"].size() == 3);
+    assert(service::homeDevicesWithLiveTv(devices, Json::array()).size() == 3);
+    assert(!service::homeDevicesWithLiveTv(Json::parse("null"), channels).valid());
+    // The owner's order places it like any other input.
+    const Json liveFirst = service::homeCatalogue(
+        service::normalizeHomeDocument(Json::parse(R"({"order":{"dev":["livetv","hdmi1"]}})")),
+        apps, devices, channels, true, totals, false);
+    assert(liveFirst["order"]["dev"][0].string() == "livetv" &&
+           liveFirst["order"]["dev"][1].string() == "hdmi1");
+
     return 0;
 }
