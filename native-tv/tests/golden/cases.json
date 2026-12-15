@@ -592,6 +592,21 @@
       ]
     },
     {
+      "name": "pin-set",
+      "time": 2600,
+      "fixture": "setup-settled",
+      "args": [
+        "--screen",
+        "pin:set"
+      ],
+      "script": [
+        {
+          "at": 1500,
+          "text": "12"
+        }
+      ]
+    },
+    {
       "name": "live-rest",
       "time": 14000,
       "fixture": "dashboard",

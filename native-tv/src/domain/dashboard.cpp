@@ -1594,6 +1594,25 @@ void settings(Rows &rows, const Json &data) {
                        "Assistant’s Mosquitto add-on, so it can join your automations. The "
                        "broker’s details are entered on your phone."),
         say::msg("tv.settings.open", "Open"));
+    // The wizard asks for the PIN only on a first run, and the dashboard may not set a first PIN
+    // without the access token: once removed, this row is where the TV sets it again. Changing or
+    // removing a PIN stays on the dashboard, behind the PIN.
+    if (data["adminPin"].isBoolean()) {
+        const bool pinSet = data["adminPin"].boolean();
+        row(rows, say::msg("tv.settings.adminPin", "Admin PIN"),
+            pinSet ? say::msg("tv.settings.adminPin.set", "Set")
+                   : say::msg("tv.settings.adminPin.none", "Not set"),
+            !pinSet && data["writable"].boolean() ? navigate("pin:set") : Command(),
+            pinSet ? say::msg("tv.settings.adminPin.setHint",
+                              "Asked before installing apps, restarting the TV and the other "
+                              "actions that open it up. It is changed or removed on the web "
+                              "dashboard's Server tab.")
+                   : say::msg("tv.settings.adminPin.noneHint",
+                              "No PIN is set, so anyone who can reach the TV or its dashboard can "
+                              "install apps, restart the TV and change its access. Set four "
+                              "digits to guard those actions."),
+            say::msg("tv.settings.adminPin.choose", "Set a PIN"));
+    }
     const ThemeChoice *tvTheme = findTheme(data["tvTheme"].string());
     row(rows, say::msg("tv.settings.tvTheme", "TV theme"),
         (tvTheme ? tvTheme : findTheme(kDefaultTheme))->name, navigate("tvtheme"),
