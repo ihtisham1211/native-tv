@@ -37,7 +37,8 @@ it before exposing it more widely.
   knowledge, so it stops accidents and casual use and nobody who is trying;
   choose your own in the Server tab. A forgotten PIN is removed by deleting
   `/var/lib/tvweb/admin-pin.json` over ssh and restarting the server (`/var/lib/tvweb/tvwebctl restart`). The first PIN can be set from the
-  TV, or by a client that has the token, so with neither a machine on the
+  TV (in setup, or later under **Settings → Settings → Admin PIN** in the TV
+  app), or by a client that has the token, so with neither a machine on the
   network cannot set it first and lock the owner out.
 - **A browser without the token signs in with the PIN.** Where a token is set
   and a browser has none (or a stale one), the dashboard shows an **Enter

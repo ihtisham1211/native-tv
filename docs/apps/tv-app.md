@@ -117,6 +117,8 @@ All choices made during setup can be changed at any time from the TV app's **Set
 
 Once a PIN is set, the server refuses the actions it guards until it is given the PIN, whoever asks, and the TV app is not exempt: anyone holding the remote would otherwise bypass it. When the server refuses an action started on the TV (installing or removing an app, restarting or powering off the TV, and the others listed above), the TV app opens the PIN screen over whatever was showing: a masked field and a digit pad. **Unlock** posts the four digits; a wrong PIN says so and clears the field, and after several wrong ones the screen says how many seconds to wait. Back cancels. A right PIN toasts "Unlocked. Do that again." and returns to where the screen came from; the refused action is not repeated. The unlock stays open until ten minutes pass without a guarded action. First-run setup never opens the prompt, as it sets the PIN itself; the Settings entry for connecting Home Assistant does.
 
+While no PIN is set (it was removed on the web dashboard, or its file deleted), the **Admin PIN** row of the Settings section reads **Not set**, and OK opens the same digit pad titled **Set an admin PIN**. **Set PIN** saves the four digits, toasts "Admin PIN set" and returns to Settings, already unlocked; Back returns without one. Once a PIN is set the row reads **Set** and does nothing: changing or removing it is done on the web dashboard's Server tab, behind the PIN.
+
 ![The admin PIN prompt on the TV](../screenshots/tv-app-pin-prompt.png)
 
 *The PIN screen, with two digits typed.*

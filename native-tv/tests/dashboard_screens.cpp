@@ -1193,6 +1193,79 @@ void catalog() {
                   tried.shows("Unlocked. Do that again."),
               "An unlock returns to the catalog, keeps the session and does not install by itself");
     }
+    {
+        // With no PIN set, Settings offers one: the wizard's keypad, posting its adminPin action.
+        auto findPinRow = [](const Json &data) {
+            for (const auto &row : dashboardRows("settings", data, Json::object()))
+                if (row.label == "Admin PIN")
+                    return row;
+            return MenuRow();
+        };
+        auto pinRow = [&](bool set, bool writable) {
+            return findPinRow(
+                fields({{"adminPin", Json::flag(set)}, {"writable", Json::flag(writable)}}));
+        };
+        check(pinRow(false, true).value == "Not set" && pinRow(false, true).command.route == "pin:set",
+              "With no PIN, the Admin PIN row opens the keypad that sets one");
+        check(pinRow(true, true).value == "Set" && pinRow(true, true).command.route.empty() &&
+                  pinRow(false, false).command.route.empty(),
+              "A PIN that is set, or controls switched off, leave the row to read only");
+        check(findPinRow(fields({{"writable", Json::flag(true)}})).label.empty(),
+              "A server that does not say whether a PIN is set shows no row");
+
+        FakeTransport setting;
+        Application app(setting, "home");
+        uint32_t at = run(app, 16, 300);
+        app.open("dashboard:settings");
+        Json noPin = section("setup");
+        noPin.set("adminPin", Json::flag(false));
+        reply(app, "settings:data:settings", noPin);
+        at = run(app, at, 700);
+        for (int i = 0; i < 8 && app.snapshot()["focus"].string() != "Admin PIN"; ++i)
+            app.key(Key::Down);
+        check(app.snapshot()["focus"].string() == "Admin PIN" &&
+                  app.snapshot()["focusValue"].string() == "Not set",
+              "Settings shows Admin PIN as not set");
+        app.key(Key::Ok);
+        at = run(app, at, 700);
+        check(app.screenName() == "pin:set" && app.shows("Set an admin PIN"),
+              "OK opens the keypad to set a PIN");
+        app.input("4821");
+        for (Key key : {Key::Down, Key::Right, Key::Ok}) {
+            app.key(key);
+            at = run(app, at, 40);
+        }
+        at = run(app, at, 300);
+        const FakeTransport::Request *sent = setting.last("w:pin:set");
+        check(sent && sent->operation == Operation::Setup &&
+                  sent->body["action"].string() == "adminPin" && sent->body["pin"].string() == "4821",
+              "Done posts the four digits as setup's adminPin action");
+        answerWrite(app, setting, true, "", 0, R"({"ok":true,"session":"7a1b7a1b7a1b7a1b7a1b7a1b7a1b7a1b"})");
+        at = run(app, at, 700);
+        check(app.screenName() == "dashboard:settings" &&
+                  setting.session == "7a1b7a1b7a1b7a1b7a1b7a1b7a1b7a1b" && app.shows("Admin PIN set"),
+              "A PIN that is set returns to Settings, unlocked");
+        // Settings still leaves for where it was opened from, not for the keypad.
+        app.key(Key::Back);
+        app.key(Key::Back);
+        run(app, at, 700);
+        check(app.screenName().compare(0, 4, "home") == 0, "Back from Settings goes Home");
+
+        // A PIN set elsewhere meanwhile: the server wants it, and the keypad says one is set.
+        FakeTransport raced;
+        Application late(raced, "pin:set");
+        at = run(late, 16, 300);
+        late.input("1111");
+        for (Key key : {Key::Down, Key::Right, Key::Ok}) {
+            late.key(key);
+            at = run(late, at, 40);
+        }
+        at = run(late, at, 300);
+        answerWrite(late, raced, false, "", 0, R"({"ok":false,"error":"admin PIN required","pin":true})");
+        run(late, at, 700);
+        check(late.screenName() != "pin" && late.shows("An admin PIN is already set"),
+              "A PIN set meanwhile is said so, and the unlock prompt does not open");
+    }
 }
 // ---- Idle dimming: every screen, not only Home -------------------------------------------------
 
