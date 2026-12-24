@@ -149,6 +149,8 @@ class HttpFrontDoor {
     // After an install or uninstall: has sam read the apps again (restarting it if it
     // will not), when the home ribbon would otherwise miss the change.
     void refreshLauncher() const;
+    // Writes the custom screen saver in use again; with clockOnly, only if it shows the time.
+    void restageScreensaver(bool clockOnly) const;
     // On an OLED48C5PUA (webOS 10.3) the preload manager has every app enabled
     // again at each switch-on while configd still holds isEnabled false, so the
     // owner's apps are told off again at every switch-on and after boot.

@@ -113,8 +113,8 @@ ignores it on Home: its dock carries no names and the tiles below it name
 themselves only while focused.
 
 **Clock format**, also on both dashboards, chooses **12-hour** time with AM/PM
-or **24-hour** time, the default. It applies to Home's clock and programme start
-times; midnight is 12 AM and noon is 12 PM. The choice is saved on the TV and
+or **24-hour** time, the default. It applies to Home's clock, programme start
+times and the **Clock with date** [screen saver](screen-savers.md); midnight is 12 AM and noon is 12 PM. The choice is saved on the TV and
 does not change LG's clock settings. Resetting the layout keeps the choice.
 
 **Show inputs**, **Show Live** and **Show the LG Home tile**, also on both

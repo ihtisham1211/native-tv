@@ -1749,6 +1749,14 @@ HttpFrontDoor::HttpFrontDoor(ServerConfig config, std::string version, std::stri
     inputNameCache_ = Json::object();
     appInstallSnapshot_ = idleAppInstallSnapshot();
     appInstallSnapshotReady_ = false;
+    if (screensaverManager_)
+        screensaverManager_->setClock12([this]() {
+            std::lock_guard<std::mutex> lock(homeConfigMutex_);
+            const JsonFileResult stored =
+                JsonFile(dataFilePath(dataRoot_, "home.json"), 8 * 1024 * 1024).load();
+            return service::normalizeHomeDocument(stored.found ? stored.value : Json::object())
+                ["clockFormat"].string() == "12h";
+        });
     if (nativeInstallEnabled()) (void)installJobs();
     homePictureState_.reset(new HomePictureTrackingState());
     homeNowState_.reset(new HomeNowTrackingState());
@@ -3934,36 +3942,40 @@ void HttpFrontDoor::scheduleHeldSettings() const {
     (void)eventLoop_->scheduleEvery(std::chrono::hours(1), reapply);
 }
 
+void HttpFrontDoor::restageScreensaver(bool clockOnly) const {
+    if (!screensaverManager_ || !commandPolicy_) return;
+    const Json document = currentConfigDocument();
+    const service::ScreensaverState state = screensaverManager_->state(
+        config_.allowControl,
+        document["allowExperimentalScreensavers"].boolean() ||
+            document["allowOnWebos10"].boolean());
+    const std::string mode = service::screensaverMode(state);
+    if (mode == "stock" || (clockOnly && mode != "clock-date")) return;
+    CommandPolicySpec localCommand;
+    localCommand.action = "screensaver-stage";
+    localCommand.uri = "native/screensaver/stage";
+    localCommand.timeout = std::chrono::milliseconds(25000);
+    localCommand.requiresControl = false;
+    localCommand.resource = "screensaver-mount";
+    Json result = Json::object();
+    LunaReply localReply;
+    (void)commandPolicy_->executeLocal(
+        localCommand, controlPolicyContext(config_), false,
+        [this, &mode, &state, &result]() {
+            result = screensaverManager_->restage(
+                mode, service::screensaverLevel(state),
+                static_cast<unsigned short>(config_.port), config_.token);
+            return result["ok"].boolean();
+        }, localReply);
+    if (!result["ok"].boolean() && logger_)
+        logger_->error("screensaver: could not restage " + mode + ": " +
+                       result["error"].string());
+}
+
 void HttpFrontDoor::runStartupTasks() const {
     ScreensaverControl *const saver = screensaverControl();
     if (saver && screensaverManager_ && commandPolicy_) {
-        const Json document = currentConfigDocument();
-        const service::ScreensaverState state = screensaverManager_->state(
-            config_.allowControl,
-            document["allowExperimentalScreensavers"].boolean() ||
-                document["allowOnWebos10"].boolean());
-        const std::string mode = service::screensaverMode(state);
-        if (mode != "stock") {
-            CommandPolicySpec localCommand;
-            localCommand.action = "screensaver-stage";
-            localCommand.uri = "native/screensaver/stage";
-            localCommand.timeout = std::chrono::milliseconds(25000);
-            localCommand.requiresControl = false;
-            localCommand.resource = "screensaver-mount";
-            Json result = Json::object();
-            LunaReply localReply;
-            (void)commandPolicy_->executeLocal(
-                localCommand, controlPolicyContext(config_), false,
-                [this, &mode, &state, &result]() {
-                    result = screensaverManager_->restage(
-                        mode, service::screensaverLevel(state),
-                        static_cast<unsigned short>(config_.port), config_.token);
-                    return result["ok"].boolean();
-                }, localReply);
-            if (!result["ok"].boolean() && logger_)
-                logger_->error("screensaver: could not restage " + mode + ": " +
-                               result["error"].string());
-        }
+        restageScreensaver(false);
         saver->adoptLaunched();
     }
     refreshHomeInputTitles();
@@ -7587,6 +7599,8 @@ void HttpFrontDoor::handleHomeProfilePost(HttpExchange &exchange) const {
     response.set("layoutVersion", Json::text(std::to_string(layoutVersion)));
     ensureHomePictureTracking();
     respond(200, response);
+    if (current["clockFormat"].string() != update.document["clockFormat"].string())
+        restageScreensaver(true);
 }
 
 void HttpFrontDoor::handleHomeLayoutPost(HttpExchange &exchange) const {
@@ -7639,6 +7653,7 @@ void HttpFrontDoor::handleHomeLayoutPost(HttpExchange &exchange) const {
     Json response;
     std::string saveError;
     bool saved = false;
+    bool clockChanged = false;
     {
         std::lock_guard<std::mutex> lock(homeConfigMutex_);
         JsonFile file(dataFilePath(dataRoot_, "home.json"), 8 * 1024 * 1024);
@@ -7651,6 +7666,8 @@ void HttpFrontDoor::handleHomeLayoutPost(HttpExchange &exchange) const {
             const service::HomeDocumentUpdate update =
                 service::updateHomeLayout(current, body);
             response = update.response;
+            clockChanged = current["clockFormat"].string() !=
+                update.document["clockFormat"].string();
             if (response["ok"].boolean())
                 saved = file.save(update.document, &saveError);
         }
@@ -7682,6 +7699,7 @@ void HttpFrontDoor::handleHomeLayoutPost(HttpExchange &exchange) const {
     response.set("layoutVersion", Json::text(std::to_string(layoutVersion)));
     ensureHomePictureTracking();
     respond(200, response);
+    if (clockChanged) restageScreensaver(true);
 }
 
 void HttpFrontDoor::handleHomeStartLayoutPost(HttpExchange &exchange) const {

@@ -1170,6 +1170,12 @@ int main(int argc, char **argv) {
         reply.set("returnValue", Json::flag(true));
         reply.set("IFA", Json::text(reset ? "fixture-ad-id-after"
                                             : "fixture-ad-id-before"));
+    } else if (mode == "menu-locale" &&
+               uri == "com.webos.settingsservice/getSystemSettings") {
+        // As a C6 on webOS 11.1: localeInfo only when no category is named.
+        reply.set("returnValue", Json::flag(true));
+        reply.set("settings", callPayload["category"].isString() ? Json::object()
+            : Json::parse("{\"localeInfo\":{\"locales\":{\"UI\":\"sv-SE\"}}}"));
     } else if (mode == "log-uploads" &&
                uri == "com.webos.service.settings/getSystemSettings") {
         // The `option` category as the test's file says, so a test can have LG switch a
