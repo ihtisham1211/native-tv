@@ -149,7 +149,7 @@ let lastHdmiKey = null;
 // The outputs with a button of their own, by every id the TV gives them.
 const SOUND_BUTTON = {
   tv_speaker: 'tv_speaker', internal: 'tv_speaker', external_arc: 'external_arc',
-  optical: 'optical', external_optical: 'optical', headphone: 'headphone', bt_soundbar: 'bt_soundbar'
+  optical: 'optical', external_optical: 'optical', headphone: 'headphone', bt_soundbar: 'bt_soundbar', ext_speaker_bt: 'bt_soundbar'
 };
 
 let moreOutputs = [];

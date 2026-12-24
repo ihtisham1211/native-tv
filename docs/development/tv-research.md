@@ -2121,6 +2121,8 @@ repeated them on a TV.
   string logs a pbnjson error and the amplifier gets 0.
 - **LG Channels needs `cdpsvc.lgtvcommon.com`.** It is LG Channels' content API;
   blocked, its `/dashboard` and `/gnb` calls fail and the app shows NH501.
+- **A C9 names its Bluetooth output two ways** (its #2108). The setting is
+  `bt_soundbar`, and `master/getVolume` reports it as `ext_speaker_bt`.
 - **The ad servers take LG's macro-regions.** A C1 (webOS 6.5) looked up
   `eu7.info.lgsmartad.com`; LG's SDP names use `eu7`, `af`, `as`, `la`, `me`
   and `na` besides `aic`, `eic`, `kic` and `eu`.

@@ -23,6 +23,7 @@ void named(const Json &value, const std::string &display, const std::string &lab
 int main() {
     using namespace nativetv::names;
     try {
+        check(soundOutputs()["ext_speaker_bt"].string() == "Bluetooth", "a C9's Bluetooth output");
         check(snakeCase("HdrTypeNew") == "hdr_type_new", "Camel case labels");
         check(mapped(Json::parse("{\"knownMode\":\"mapped\"}"), "knownMode") == "mapped" &&
                   mapped(Json::object(), "Hdr10Plus") == "hdr10_plus",
