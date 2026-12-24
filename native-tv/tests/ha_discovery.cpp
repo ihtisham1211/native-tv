@@ -69,9 +69,9 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    check(haDiscoveryTemplates().size() == 116,
+    check(haDiscoveryTemplates().size() == 117,
           "discovery templates do not cover all current entities");
-    check(baseline.publish.size() == 116,
+    check(baseline.publish.size() == 117,
           "baseline discovery batch changed the published entity count");
     check(baseline.clear.size() == 6,
           "baseline discovery batch did not clear every retired entity");
@@ -84,6 +84,15 @@ int main(int argc, char **argv) {
               publishedTopics.count("homeassistant/button/lg_tv/power_off/config") &&
               publishedTopics.count("homeassistant/switch/lg_tv/power_switch/config"),
           "the power switch and the deprecated Power On and Power Off buttons are not all published");
+    for (const auto &message : baseline.publish) {
+        if (message.topic != "homeassistant/select/lg_tv/tv_theme/config")
+            continue;
+        const Json theme = Json::parse(message.payload);
+        check(theme["options"].dump(false) == "[\"Google TV\",\"OLED Care\",\"Apple TV\"]" &&
+                  theme["command_template"].string().find("\"Apple TV\":\"n-apple-tv\"") !=
+                      std::string::npos,
+              "the theme select does not offer the client's themes by name");
+    }
     check(baseline.publish.front().topic ==
               "homeassistant/sensor/lg_tv/soc_temperature/config",
           "baseline discovery topic changed");
@@ -120,7 +129,7 @@ int main(int argc, char **argv) {
         "{\"name\":\"Living Room\",\"model\":\"OLED C2\","
         "\"manufacturer\":\"LG\",\"sw_version\":\"webOS 9\"}");
     const HaDiscoveryBatch filtered = buildHaDiscoveryBatch(custom);
-    check(filtered.publish.size() == 110,
+    check(filtered.publish.size() == 111,
           "capability and user configuration filters changed the entity set");
     check(filtered.publish.front().topic == "ha/sensor/living_room/soc_temperature/config",
           "custom discovery prefix or device id was not applied");

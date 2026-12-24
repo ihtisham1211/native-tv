@@ -202,6 +202,12 @@ const Json &catalogueData() {
     "cat": "controls"
   },
   {
+    "id": "tv_theme",
+    "type": "select",
+    "name": "TV Theme",
+    "cat": "controls"
+  },
+  {
     "id": "restart",
     "type": "button",
     "name": "Restart",

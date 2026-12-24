@@ -152,7 +152,7 @@ MuteRoute controlMuteRoute(const Json &volumeStatus, bool target) {
     if (!output.isString() || !muted.isBoolean())
         return MuteRoute::SetMuted;
     const std::string &id = output.string();
-    if (id != "bt_soundbar" && id != "tv_speaker_bluetooth" &&
+    if (id != "bt_soundbar" && id != "ext_speaker_bt" && id != "tv_speaker_bluetooth" &&
         id != "tv_speaker_bt_surround")
         return MuteRoute::SetMuted;
     return muted.boolean() == target ? MuteRoute::AlreadySet : MuteRoute::RemoteKey;

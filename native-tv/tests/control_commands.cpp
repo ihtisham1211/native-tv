@@ -64,6 +64,8 @@ int main() {
         using service::MuteRoute;
         check(service::controlMuteRoute(status("bt_soundbar", false), true) ==
                       MuteRoute::RemoteKey &&
+                  service::controlMuteRoute(status("ext_speaker_bt", false), true) ==
+                      MuteRoute::RemoteKey &&
                   service::controlMuteRoute(status("tv_speaker_bluetooth", true), false) ==
                       MuteRoute::RemoteKey &&
                   service::controlMuteRoute(status("tv_speaker_bt_surround", false), true) ==
