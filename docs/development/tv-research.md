@@ -2111,9 +2111,14 @@ stats read still asks for keys that may be missing on their own.
 ## Findings from Glasshouse, December 2026
 
 [Glasshouse](https://github.com/rorygallagher2024/glasshouse) measured these on
-its contributors' TVs (its #1961, #1682, #1687 and #1792); Native Tv has not
+its contributors' TVs (its #1961, #1682, #1687, #1792 and #1676); Native Tv has not
 repeated them on a TV.
 
+- **The screen saver app's QML locale is always `en_US`.** On a C6 (webOS
+  11.1.0) set to Swedish, `Qt.formatDate` gave "Sunday 22 November". The menu
+  language is `localeInfo.locales.UI` in `getSystemSettings`; that TV leaves
+  `localeInfo` out when the request names category `option`, and gives it when
+  no category is named.
 - **Balance and the AV sync delays take numbers.** `audioBalance` and the
   `avSync*` delays read back from `getSystemSettings` as text (`"0"`), but LG's
   Settings writes them as JSON numbers (webOS 4.4.3, B8; webOS 9.2.2, C2). On

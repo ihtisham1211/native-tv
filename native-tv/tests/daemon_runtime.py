@@ -9425,6 +9425,9 @@ class DaemonRuntimeTests(unittest.TestCase):
             (assetDirectory / "clock.qml").write_text(
                 "Text { property string endpoint: '__TVWEB_URL__'; "
                 "property int bright: __TVWEB_LEVEL__ }\n")
+            (assetDirectory / "clock-date.qml").write_text(
+                "Text { property bool hour12: __TVWEB_CLOCK12__; "
+                "property string tvLocale: '__TVWEB_LOCALE__' }\n")
             (assetDirectory / "star.png").write_bytes(b"png fixture")
             for command in ("mount", "umount"):
                 tool = binaryDirectory / command
@@ -9435,20 +9438,24 @@ class DaemonRuntimeTests(unittest.TestCase):
                 tool.chmod(0o755)
             config.write_text(json.dumps({
                 "host": "127.0.0.1", "port": publicPort, "token": token,
-                "allowControl": True
+                "allowControl": True, "allowExperimentalScreensavers": True
             }))
             environment = os.environ.copy()
             environment["TVWEB_LUNA_SEND"] = str(fakeLuna)
             environment["TVWEB_DATA_DIR"] = str(root / "data")
             environment["TVWEB_PROXY_SECRET"] = secret
+            environment["NATIVETV_FAKE_LUNA_MODE"] = "menu-locale"
             environment["NATIVETV_MOUNT_CALLS"] = str(calls)
-            process = subprocess.Popen(
-                [str(binary), "--config", str(config), "--heartbeat", str(heartbeat),
-                 "--workers", "4", "--listen", "--node-port", str(nodePort),
-                 "--assets-root", str(assets), "--proc-root", str(procRoot),
-                 "--system-root", str(systemRoot)],
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                env=environment)
+            launch = [str(binary), "--config", str(config), "--heartbeat", str(heartbeat),
+                      "--workers", "4", "--listen", "--node-port", str(nodePort),
+                      "--assets-root", str(assets), "--proc-root", str(procRoot),
+                      "--system-root", str(systemRoot)]
+
+            def start():
+                return subprocess.Popen(launch, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, env=environment)
+
+            process = start()
             output = ""
 
             def request(command, withSecret=True):
@@ -9522,6 +9529,59 @@ class DaemonRuntimeTests(unittest.TestCase):
                 self.assertEqual((systemRoot / "var/lib/tvweb/screensaver-stock-type")
                                  .read_text().strip(), "flutter",
                                  "restaging under a bind mount must preserve the stock runner type")
+
+                # Clock with date is staged in Home's clock format and the TV's language,
+                # and again when the format changes.
+                status, body = request(dict(command, mode="clock-date"))
+                self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+                dated = (stage / "qml/main.qml").read_text()
+                self.assertIn("hour12: false;", dated)
+                self.assertIn("tvLocale: 'sv_SE'", dated)
+                # What the bind mount would show.
+                (appDirectory / ".tvweb-screensaver").write_text("clock-date\n")
+                with urlopen(Request(
+                        "http://127.0.0.1:%d/api/home/layout" % publicPort,
+                        data=b'{"clockFormat":"12h"}', method="POST",
+                        headers={"Authorization": "Bearer " + token,
+                                 "Content-Type": "application/json"}), timeout=8) as response:
+                    self.assertTrue(json.loads(response.read())["ok"])
+                deadline = time.monotonic() + 8
+                while ("hour12: true;" not in (stage / "qml/main.qml").read_text() and
+                       time.monotonic() < deadline):
+                    time.sleep(0.05)
+                self.assertIn("hour12: true;", (stage / "qml/main.qml").read_text())
+
+                # From the dashboard's control route, and at the server's next start.
+                (stage / "qml/main.qml").unlink()
+                with urlopen(Request(
+                        "http://127.0.0.1:%d/api/control" % publicPort,
+                        data=b'{"action":"screensaverMode","value":"clock-date"}', method="POST",
+                        headers={"Authorization": "Bearer " + token,
+                                 "Content-Type": "application/json"}), timeout=20) as response:
+                    answer = json.loads(response.read())
+                self.assertTrue(answer["ok"], answer)
+                self.assertIn("tvLocale: 'sv_SE'", (stage / "qml/main.qml").read_text())
+                (appDirectory / ".tvweb-screensaver").write_text("clock-date\n")
+                process.send_signal(signal.SIGTERM)
+                process.communicate(timeout=6)
+                (stage / "qml/main.qml").write_text("stale")
+                process = start()
+                deadline = time.monotonic() + 8
+                while ("sv_SE" not in (stage / "qml/main.qml").read_text() and
+                       time.monotonic() < deadline):
+                    time.sleep(0.05)
+                restarted = (stage / "qml/main.qml").read_text()
+                self.assertIn("tvLocale: 'sv_SE'", restarted)
+                self.assertIn("hour12: true;", restarted)
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline:
+                    try:
+                        with urlopen(Request("http://127.0.0.1:%d/api/caps" % publicPort,
+                                             headers={"Authorization": "Bearer " + token}),
+                                     timeout=2):
+                            break
+                    except (OSError, URLError):
+                        time.sleep(0.03)
 
                 status, body = request({"action": "restore"})
                 self.assertEqual(status, 200, body.decode("utf-8", "replace"))

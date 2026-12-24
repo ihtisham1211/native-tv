@@ -7,7 +7,7 @@ description: "Replace LG’s screen saver on a rooted webOS TV with a clock, sta
 The **Screen savers** tab of the **Display** section, `/?tab=screensaver`, provides sixteen alternatives to LG's default:
 
 * Clock
-* Clock with date, with seconds, the weekday and the date
+* Clock with date, with seconds, the weekday and the date in the TV's menu language. It follows Native Tv Home's [Clock format](home.md), 24-hour by default
 * Black screen, nothing on screen (on an OLED the pixels are off)
 * Starfield
 * Fireworks
@@ -28,6 +28,8 @@ Each mode but the black screen offers dim and bright variants, and visual elemen
 **Start after** is shown on TVs that report LG's screen-saver timer. The **3 minutes**, **10 minutes**, **20 minutes** and **30 minutes** choices use LG's timer. Where Native Tv can watch remote input, the menu also offers **1 minute** and **2 minutes**. These choices ask the TV to start its screen saver after idle time with no playback, and skip HDMI and live TV. The same choices appear under **Options** on the TV app's Screen Saver page.
 
 A firmware update restores the LG default.
+
+A new menu language reaches **Clock with date** when the server next starts or the screen saver is picked again.
 
 On webOS 12 and later they are experimental: the tab shows a switch above the list that turns them on, after a warning, and until then only LG's default can be chosen. See [Experimental features](../administration/experimental.md) for why.
 
