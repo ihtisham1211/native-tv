@@ -442,6 +442,31 @@ int main() {
         reply(home, "discover", fullFeed);
         check(home.snapshot()["slides"].number() == 6,
               "The hero cycles through at most six top picks");
+        {
+            // The carousel's titles leave the top picks row each time Home is built: the focus stays
+            // on its card, back from a title's details and when the feed is read again.
+            FakeTransport picksTransport;
+            Application picks(picksTransport);
+            picks.update(0);
+            reply(picks, "catalogue", fullCatalogue);
+            reply(picks, "discover", fullFeed);
+            uint32_t picksMs = run(picks, 16, 1500);
+            picks.key(Key::Down);
+            picks.key(Key::Right);
+            picksMs = run(picks, picksMs, 600);
+            const std::string card = picks.snapshot()["focusCard"].string();
+            check(card == "8", "The second of the top picks the carousel left has the focus");
+            picks.key(Key::Ok);
+            picksMs = run(picks, picksMs, 600);
+            check(picks.screenName() == "details", "OK opens it");
+            picks.key(Key::Back);
+            picksMs = run(picks, picksMs, 600);
+            check(picks.screenName() == "home" && picks.snapshot()["focusCard"].string() == card,
+                  "Back from its details returns to it");
+            reply(picks, "discover", fullFeed);
+            run(picks, picksMs, 600);
+            check(picks.snapshot()["focusCard"].string() == card, "A new read of the feed leaves it there");
+        }
         // Entrance: nothing shows until its stagger delay, then each row's items rise in turn.
         Motion &motion = home.animation();
         check(motion.value("EC:0.0") == 1 && motion.value("ER:1") == 1,

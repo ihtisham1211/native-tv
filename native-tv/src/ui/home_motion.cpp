@@ -216,6 +216,8 @@ void Application::homeData() {
         // A feed of six or fewer stays whole: the carousel cannot be focused, so its titles are
         // only reachable as cards.
         if (cards.size() > home.spotlight.size()) {
+            const bool focused = home.row == trending && home.column < cards.size();
+            const std::string focusedId = focused ? cards[home.column].id : std::string();
             cards.erase(std::remove_if(cards.begin(), cards.end(),
                                        [&home](const Card &card) {
                                            for (const Card &shown : home.spotlight)
@@ -224,9 +226,14 @@ void Application::homeData() {
                                            return false;
                                        }),
                         cards.end());
-            // The focus was placed on the whole row; the shorter one may not reach it.
-            if (home.row == trending && home.column >= cards.size())
-                home.column = cards.empty() ? 0 : cards.size() - 1;
+            // The focus was placed on the whole row: it follows its card to its place in the shorter
+            // one, which may not reach the old place at all.
+            if (home.row == trending) {
+                home.column = cards.empty() ? 0 : std::min(home.column, cards.size() - 1);
+                for (size_t i = 0; focused && i < cards.size(); ++i)
+                    if (cards[i].id == focusedId)
+                        home.column = i;
+            }
         }
     }
     home.picksTaken = true;
