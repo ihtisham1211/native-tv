@@ -148,7 +148,8 @@ void checkStore() {
         writeFile(details, "<update/>");
         check(store.restoreAtBoot(true) && readFile(details).empty(),
               "and so does each start while they are blocked");
-        (void)std::system(("rm -rf " + tree.system + "/mnt").c_str());
+        check(std::system(("rm -rf " + tree.system + "/mnt").c_str()) == 0,
+              "the update folder is removed");
         check(updateBlock["ok"].boolean() && updateBlock["tvUpdatesBlocked"].boolean() &&
                   sinkholed(readFile(tree.data + "/adblock_hosts"), "snu.lge.com"),
               "TV update blocking shares and refreshes the same table");
