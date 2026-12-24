@@ -2395,6 +2395,32 @@ const Json &templates() {
     }
   },
   {
+    "type": "select",
+    "id": "tv_theme",
+    "conf": {
+      "name": "TV Theme",
+      "command_topic": "tv/command/setTvTheme",
+      "state_topic": "tv/telemetry",
+      "icon": "mdi:palette",
+      "options": [],
+      "unique_id": "lg_tv_tv_theme",
+      "default_entity_id": "select.lg_tv_tv_theme",
+      "device": {
+        "identifiers": [
+          "lg_tv"
+        ],
+        "name": "LG webOS TV",
+        "model": "webOS TV",
+        "manufacturer": "LG",
+        "sw_version": "webOS (tvweb)"
+      },
+      "availability_topic": "tv/status",
+      "availability_template": "{{ 'online' if value in ['online', 'off'] else 'offline' }}",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  },
+  {
     "type": "button",
     "id": "restart",
     "conf": {

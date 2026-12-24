@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
     }
     check(categories.isArray() && categories.size() == 5,
           "Home Assistant categories changed");
-    check(catalogue.isArray() && catalogue.size() == 116,
+    check(catalogue.isArray() && catalogue.size() == 117,
           "native entity catalogue does not match the current legacy catalogue");
 
     std::set<std::string> knownCategories;

@@ -5036,7 +5036,7 @@ class DaemonRuntimeTests(unittest.TestCase):
                     "controls", "oled", "video", "system", "diagnostics"])
                 self.assertEqual(categories[0]["name"], "Controls & Media")
                 catalogue = mqtt["entityCatalogue"]
-                self.assertEqual(len(catalogue), 116)
+                self.assertEqual(len(catalogue), 117)
                 self.assertEqual(catalogue[0], {
                     "id": "display_panel", "type": "switch",
                     "name": "Display Panel", "cat": "controls"})
@@ -13853,6 +13853,36 @@ class DaemonRuntimeTests(unittest.TestCase):
                 self.assertEqual(telemetry["piccap"], {"power": False})
                 for key in ("apps", "temps", "cpuTimes"):
                     self.assertNotIn(key, telemetry, "telemetry carries " + key)
+
+                # The TV theme select: a choice from Home Assistant is saved, one made on
+                # the dashboard comes back in the telemetry, and an unknown one is refused.
+                self.assertEqual(telemetry["tv_theme"], "n-google-tv")
+
+                def themePublished(theme):
+                    start = len(brokerMessages)
+                    with brokerCondition:
+                        return brokerCondition.wait_for(lambda: any(
+                            message[0] == "migration/telemetry" and
+                            json.loads(message[1] or "{}").get("tv_theme") == theme
+                            for message in brokerMessages[start:]), timeout=8)
+
+                def sendTheme(theme):
+                    topic = b"migration/command/setTvTheme"
+                    body = bytes([0, len(topic)]) + topic + theme
+                    brokerClient["socket"].sendall(b"\x30" + bytes([len(body)]) + body)
+
+                sendTheme(b"n-oled-care")
+                self.assertTrue(themePublished("n-oled-care"), "the select did not set the theme")
+                self.assertEqual(json.loads(config.read_text())["tvTheme"]["id"], "n-oled-care")
+                sendTheme(b"no-such-theme")
+                self.assertTrue(themePublished("n-oled-care"))
+                self.assertEqual(json.loads(config.read_text())["tvTheme"]["id"], "n-oled-care")
+                urlopen(Request("http://127.0.0.1:%d/api/control" % publicPort,
+                                data=b'{"action":"setTvTheme","value":"n-apple-tv"}', method="POST",
+                                headers={"Authorization": "Bearer " + token,
+                                         "Content-Type": "application/json"}), timeout=5).read()
+                self.assertTrue(themePublished("n-apple-tv"),
+                                "a theme chosen on the dashboard did not reach the telemetry")
 
                 # Uninstall: Node asks the daemon, which owns the connection, to
                 # clear every retained topic and disconnect cleanly.

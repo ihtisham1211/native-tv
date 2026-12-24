@@ -3300,7 +3300,9 @@ Json HttpFrontDoor::composeMqttTelemetry(const Json &system, const Json &extra) 
         options.lastApp = mqttLastApp_;
         options.lastAppId = mqttLastAppId_;
     }
-    return mqttPublishPayload(stats, options);
+    Json payload = mqttPublishPayload(stats, options);
+    payload.set("tv_theme", Json::text(tvThemeId(currentConfigDocument())));
+    return payload;
 }
 
 service::PiccapStatus *HttpFrontDoor::piccapStatus() const {
