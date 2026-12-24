@@ -22,6 +22,9 @@ namespace daemon {
 namespace {
 const unsigned kEvKey = 1;
 const unsigned kHomeCode = 773;
+// KEY_LGE_CURSOR_HIDE: the Magic Remote sends it by itself when its pointer times out
+// (a G2, webOS 7.3.1), so it is no key press.
+const unsigned kCursorHideCode = 1199;
 const unsigned kDebounceMilliseconds = 200;
 
 // Whether the line holds the number as a whole, not inside a longer one.
@@ -93,7 +96,7 @@ std::vector<RemoteButtonEvent> RemoteButtonsParser::feed(const unsigned char *by
         const unsigned code = readU16(record + typeOffset + 2);
         const int value = readI32(record + typeOffset + 4);
         offset += eventSize_;
-        if (type != kEvKey)
+        if (type != kEvKey || code == kCursorHideCode)
             continue;
         if (code == kHomeCode && (value == 0 || value == 1)) {
             events.push_back({RemoteButtonEventType::HomeKey, "", code, value == 1});

@@ -325,8 +325,21 @@ Json homeCatalogueDevices(const Json &deviceReply) {
         const Json subList = device["subList"];
         for (const Json &sub : subList.items())
             if (sub["id"].string() == "SIMPLINK" && sub["osdName"].isString() &&
-                !trimWhitespace(sub["osdName"].string()).empty())
-                subs.push_back(sub);
+                !trimWhitespace(sub["osdName"].string()).empty()) {
+                // A receiver can be listed twice at one address, as a tuner and an audio
+                // system (an STR-AN1000 on a C1). One tile, and the audio system's id (5)
+                // to wake it.
+                const double address = sub["physicalAddress"].number(0);
+                const auto twin = std::find_if(subs.begin(), subs.end(), [&](const Json &seen) {
+                    return address > 0 && address < 0xffff &&
+                           seen["physicalAddress"].number(0) == address &&
+                           seen["depth"].number(0) == sub["depth"].number(0) &&
+                           collapseWhitespace(trimWhitespace(seen["osdName"].string())) ==
+                               collapseWhitespace(trimWhitespace(sub["osdName"].string()));
+                });
+                if (twin == subs.end()) subs.push_back(sub);
+                else if (sub["uniqueId"].number(0) == 5) *twin = sub;
+            }
         if (subs.empty()) {
             Json entry = Json::object();
             entry.set("id", Json::text(input));

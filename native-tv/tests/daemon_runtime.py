@@ -13294,6 +13294,8 @@ class DaemonRuntimeTests(unittest.TestCase):
             environment["TVWEB_DATA_DIR"] = str(root)
             environment["TVWEB_PROXY_SECRET"] = secret
             environment["TVWEB_NATIVE_STATE"] = "1"
+            # Seen on an earlier run; this start's own read finds no sensor.
+            (root / "light_sensor_seen").write_text("1\n")
             environment["TVWEB_NATIVE_MQTT_SHADOW"] = "1"
             environment["TVWEB_NATIVE_MQTT_DISCOVERY"] = "1"
             environment["NATIVETV_FAKE_LUNA_MODE"] = "mqtt-discovery"
@@ -13419,6 +13421,11 @@ class DaemonRuntimeTests(unittest.TestCase):
                                          "homeassistant_native/sensor/"
                                          "migration_fixture_native/soc_temperature/config" and
                                          message[1])
+                    self.assertTrue(any(
+                        message[0] == "homeassistant_native/sensor/"
+                                      "migration_fixture_native/ambient_light/config" and
+                        message[1] for message in brokerMessages),
+                        "a light sensor seen before must stay in Home Assistant")
                     configPayload = json.loads(configMessage[1])
                     self.assertEqual(configPayload["state_topic"],
                                      "migration_native/telemetry")

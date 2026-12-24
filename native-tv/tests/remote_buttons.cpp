@@ -96,6 +96,7 @@ int main() {
     std::vector<unsigned char> records;
     append(records, event(16, 1, 773, 1));
     append(records, event(16, 1, 773, 0));
+    append(records, event(16, 1, 1199, 1)); // the pointer timing out: no key was pressed
     append(records, event(16, 1, 28, 1));
     append(records, event(16, 1, 399, 2));
     const std::vector<RemoteButtonEvent> keys = parser32.feed(records.data(), records.size());
