@@ -156,7 +156,9 @@ class DaemonRuntimeTests(unittest.TestCase):
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             try:
                 deadline = time.monotonic() + 5
-                while time.monotonic() < deadline and not heartbeat.exists() and process.poll() is None:
+                # The file is there a moment before its first timestamp is.
+                while time.monotonic() < deadline and process.poll() is None and \
+                        not (heartbeat.exists() and heartbeat.stat().st_size):
                     time.sleep(0.02)
                 self.assertIsNone(process.poll(), "daemon exited before the first heartbeat")
                 self.assertTrue(heartbeat.is_file(), "daemon did not write its heartbeat")
