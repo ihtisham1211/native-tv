@@ -9138,6 +9138,20 @@ class DaemonRuntimeTests(unittest.TestCase):
                 "else\n"
                 "  rm -f \"" + str(earlyManifest) + "\"\n"
                 "fi\n")
+            # A TV without the splash, as a Homebrew Channel install leaves it.
+            splashLog = root / "splash.log"
+            (assets / "dashboard-app").mkdir()
+            (assets / "splash-app").mkdir()
+            (assets / "splash-app/appinfo.json").write_text("{}")
+            (assets / "dashboard-app/install-app.sh").write_text(
+                "[ -n \"$2\" ] || { echo '{\"ok\":true}'; exit 0; }\n"
+                "case \"$1\" in\n"
+                "  status) i=false; grep -q install \"" + str(splashLog) + "\" 2>/dev/null && i=true\n"
+                "    echo '{\"ok\":true,\"supported\":true,\"installed\":'$i'}';;\n"
+                "  install) echo \"install $2\" >> \"" + str(splashLog) + "\"\n"
+                "    echo 'native startup splash added to the home screen';;\n"
+                "  *) echo '{\"ok\":true,\"installed\":false,\"refreshed\":false}';;\n"
+                "esac\n")
             issue = etc / "issue"
             issue.write_text("webOS TV 9.2.2\n")
             filterDirectory = (systemRoot /
@@ -9241,6 +9255,13 @@ class DaemonRuntimeTests(unittest.TestCase):
                 self.assertTrue(earlyHomeFlag.is_file())
                 self.assertTrue(earlyManifest.is_file())
                 self.assertEqual(earlyServiceLog.read_text().splitlines(), ["install"])
+                # The app the filter opens is put on the TV, which only deploy.sh did.
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline and not splashLog.exists():
+                    time.sleep(0.05)
+                self.assertTrue(splashLog.exists(), "the splash was not installed")
+                self.assertEqual(splashLog.read_text().splitlines(),
+                                 ["install " + str(assets / "splash-app")])
 
                 calls = [json.loads(line) for line in details.read_text().splitlines()]
                 writes = [call for call in calls
@@ -10922,10 +10943,12 @@ class DaemonRuntimeTests(unittest.TestCase):
                 process = launch()
                 wait_ready(process)
                 deadline = time.monotonic() + 5
-                while time.monotonic() < deadline and not calls.exists():
+                while time.monotonic() < deadline and (
+                        not calls.exists() or len(calls.read_text().split("\n")) < 3):
                     time.sleep(0.05)
-                self.assertEqual(calls.read_text().split("\n")[0], "retire")
-                self.assertNotIn("refresh", calls.read_text())
+                # The splash has no tile to give way to: it is kept up to date as elsewhere.
+                self.assertEqual(calls.read_text().split("\n")[:2],
+                                 ["retire", "refresh " + str(assets / "splash-app")])
                 process.send_signal(signal.SIGTERM)
                 process.communicate(timeout=6)
 

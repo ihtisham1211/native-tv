@@ -397,7 +397,7 @@ skipping absent or unmarked pages and ports outside 1-65535, `appinfo.json` gets
 page that ships (the Homebrew Channel app's; the dashboard tile and Native Tv Home are the native client, with no page)
 carries the marker at port 8080; the daemon runs it at every start. `native-tv-app-manager`
 (`tests/tv_app_manager.cpp`) runs `TvAppManager` against a stand-in `install-app.sh`: the last line is the answer,
-and the start-up refresh covers the tile and then the splash. `native-install-app` (`tests/install_app.py`) runs the
+the start-up refresh covers the tile and then the splash, and a missing splash is installed once. `native-install-app` (`tests/install_app.py`) runs the
 real `install-app.sh` against a stand-in `luna-send` that unpacks the package it builds: a native app is installed
 whole (executable bit, fonts, icons, libraries, licences) and not offered without its executable, a refresh leaves a
 current app alone, replaces a stale one and waits while the app is open. On a

@@ -2066,6 +2066,7 @@ int main(int argc, char **argv) {
                 if (!tvAppManager) return;
                 const Json result = fromHbc ? tvAppManager->run("retire")
                                             : tvAppManager->refreshInstalled();
+                if (fromHbc) (void)tvAppManager->refreshSplash();
                 if (frontDoor && (result["retired"].boolean() || result["refreshed"].boolean()))
                     frontDoor->noteInstalledAppsChanged();
                 if (fromHbc && result["retired"].boolean())

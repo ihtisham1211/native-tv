@@ -8061,7 +8061,14 @@ bool HttpFrontDoor::updateHomeStartingNotice(const Json &home) const {
 
     syncEarlyService();
     if (!writeConfigs(mapConfigs, "remoteKeys.startup-map")) return false;
+    // webOS 11's key filters are native, so nothing there opens the splash.
     if (!javascriptFilters) return true;
+    if (splash && tvAppManager_ && eventLoop_)
+        (void)eventLoop_->submitBlocking([this]() {
+            if (!tvAppManager_->installSplashIfMissing()) return;
+            noteInstalledAppsChanged();
+            if (logger_) logger_->info("home: start-up splash installed");
+        });
 
     Json entry = Json::object();
     entry.set("file", Json::text(filterPath));
