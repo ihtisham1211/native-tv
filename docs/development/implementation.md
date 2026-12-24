@@ -1420,7 +1420,9 @@ to each release's draft, before it is published (a pre-release is never "latest"
 name Native Tv's app id, an `x.y.z` version and a 64-digit SHA-256; the release
 and `.ipk` links are then built from that version, not read from the file. The
 request is libcurl through `AppPackageFetcher`, cancelled after 20 seconds, and
-the manifest is read to 64 KB. A server built from a clone reports its version
+the manifest is read to 64 KB. A download whose certificate check fails is tried
+once more with the roots in `assets/ca-roots.pem`, still verified: GitHub's release
+files chain to ISRG Root X1, which a webOS 4.9.5 TV's own list lacks. A server built from a clone reports its version
 without the `+commit` suffix, and says it was built from source.
 
 The result is reported in `/api/update`'s `release` block (the route is the
