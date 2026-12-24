@@ -683,7 +683,8 @@ struct Walk {
             expect(stalled < 3, "swallowed", "Back changed nothing three times in a row at " + now);
             previous = now;
         }
-        // At the top bar a tap of Back does nothing.
+        // At the top bar a tap of Back does nothing, once a tab change on its way has finished.
+        settle(700);
         Json bar = app().snapshot();
         if (bar["rows"].number() > 0 && bar["focusCard"].string().empty())
             return; // a focus that is on no card is reported as home.focus; the page mends it
@@ -854,11 +855,12 @@ struct Walk {
             press(Key::Ok);
         }
         {
-            // The drawer's own "Recent apps" row (OK or a click on it) is the other way in.
+            // The drawer's own "Recent apps" row (OK or a click on it) is the other way in. The OK can
+            // be one of several keys in a step, so only the keys that close the drawer are ruled out.
             const std::string &action = trail.back();
             Json drawer = app().snapshot();
             if (before == "quick" && drawer["closing"].boolean() && drawer["focus"].string() == "Recent apps" &&
-                (action == "OK" || action.compare(0, 5, "click") == 0))
+                action != "Back" && action != "Left")
                 sawRecentsRow = true;
             else if (before != "quick")
                 sawRecentsRow = false;

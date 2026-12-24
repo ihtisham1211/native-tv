@@ -853,6 +853,28 @@ int main() {
                   "Apps hidden on Home are still on the Apps page");
         }
         {
+            // A catalogue read before the save does not bring the hidden app back; a refusal does, by
+            // the read that follows it. A move made meanwhile is not saved, and says so.
+            FakeTransport transport;
+            Application app(transport);
+            editable(app, editCatalogue, 0);
+            app.key(Key::Red);
+            reply(app, "catalogue", editCatalogue);
+            check(app.snapshot()["rowHead"].string() == "b,c", "A hidden app stays hidden while its save is on its way");
+            app.longPress();
+            run(app, 3000, 400);
+            app.key(Key::Ok); // Move
+            app.key(Key::Right);
+            app.key(Key::Ok);
+            run(app, 3400, 300);
+            check(layoutWrites(transport).size() == 1 && app.snapshot()["rowHead"].string() == "b,c" &&
+                      textNode(app.scene(), "Still saving the last change. Try again in a moment."),
+                  "A move while a save is on its way goes back and says why");
+            reply(app, "action", R"({"ok":false,"error":"No"})");
+            reply(app, "catalogue", editCatalogue);
+            check(app.snapshot()["rowHead"].string() == "a,b,c", "A refused hide brings the app back");
+        }
+        {
             FakeTransport transport;
             Application app(transport);
             editable(app, editCatalogue, 0);
