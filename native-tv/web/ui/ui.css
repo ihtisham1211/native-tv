@@ -686,7 +686,7 @@ input[type=file]::file-selector-button { margin-right: 12px; padding: 0 20px; he
 .card.tonal #ps-msg:empty { display: none; }
 .card.tonal .pv-note { background: var(--c-surface-container-lowest); }
 #ps-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 32px; }
-.ps-area { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--c-outline-variant) 55%, transparent); }
+.ps-area { align-content: start; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--c-outline-variant) 55%, transparent); }
 .ps-area .n { grid-column: 1; font: var(--type-body-l); }
 .ps-area .d { grid-column: 1; font: var(--type-body-m); color: var(--c-on-surface-variant); }
 .ps-area .on { grid-column: 1 / -1; margin-top: 4px; font: var(--type-body-m); }
