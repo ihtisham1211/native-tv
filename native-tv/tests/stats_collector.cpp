@@ -264,13 +264,38 @@ void liveReadsFallBackPerGroup() {
     check(tv.count(kSound) == 2 && tv.count(kVolume) == 2, "a group that stopped is polled again");
 }
 
+// The cell and TCON are asked for again when the panel service had nothing just after start.
+void panelIsAskedAgainWhenEmpty() {
+    const char *kCell = "com.webos.service.panelcontroller/getOledCellInfo";
+    const char *kTcon = "com.webos.service.panelcontroller/getOledTconInfo";
+    Tv tv;
+    tv.say(kCell, "{\"returnValue\":true}");
+    tv.say(kCell, "{\"returnValue\":true,\"cellInfo\":\"000-00\"}");
+    tv.say(kCell, "{\"returnValue\":true,\"cellInfo\":\"W65CUH\"}");
+    tv.say(kTcon, "{\"returnValue\":true,\"tconParamForInstart\":{\"tconModuleInfo\":\"T1\"}}");
+    check(!tv.collect()["panel_silicon"].isObject(), "nothing yet");
+    tv.later(5000);
+    check(tv.count(kCell) == 1, "not asked again within 15 s");
+    check(!tv.later(15000)["panel_silicon"].isObject(), "a placeholder is not a cell");
+    const Json silicon = tv.later(15000)["panel_silicon"];
+    check(silicon["cell"].string() == "W65CUH" && silicon["tcon_module"].string() == "T1",
+          "the cell and TCON once the panel service has them");
+    for (int i = 0; i < 5; ++i) tv.later(15000);
+    check(tv.count(kCell) == 3 && tv.count(kTcon) == 1, "not asked again once known");
+
+    Tv silent;
+    for (int i = 0; i < 10; ++i) silent.later(15000);
+    check(silent.count(kCell) == 4, "given up after four tries");
+}
+
 // Every reply in the scripted TV a collection asks for, so each read can be cached.
 void seedWholeTv(Tv &tv) {
     seedLiveReads(tv);
     tv.say(kDesc, "{\"returnValue\":true,\"results\":[{\"ui\":{\"visible\":true}}]}");
     tv.say("com.webos.service.tv.systemproperty/getSystemProperties",
            "{\"returnValue\":true,\"modelName\":\"OLED65C6\",\"firmwareVersion\":\"1.0\"}");
-    tv.say("com.webos.service.panelcontroller/getOledCellInfo", "{\"returnValue\":true}");
+    tv.say("com.webos.service.panelcontroller/getOledCellInfo",
+           "{\"returnValue\":true,\"cellInfo\":\"W65CUH\"}");
     tv.say("com.webos.service.panelcontroller/getOledTconInfo", "{\"returnValue\":true}");
     tv.say("com.webos.service.bluetooth2/device/getStatus", "{\"returnValue\":true,\"devices\":[]}");
     tv.say(kEim, "{\"returnValue\":true,\"devices\":[{\"id\":\"HDMI_1\",\"label\":\"HDMI 1\"}]}");
@@ -1040,6 +1065,7 @@ int main() {
         {"early: a failed snapshot", failedSnapshotIsReturnedAndNeverCollected},
         {"device: defaults and retries", deviceDefaultsAndDetectionRetries},
         {"device: the TV's model", deviceModelFromTheTv},
+        {"device: the panel is asked again when empty", panelIsAskedAgainWhenEmpty},
         {"discovery inputs: device, picture modes, sound outputs", discoveryInputsFollowTheStatsRead},
     };
     int failed = 0;

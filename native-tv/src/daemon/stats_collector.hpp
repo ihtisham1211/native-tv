@@ -118,6 +118,7 @@ class StatsCollector {
     bool media(Json &out);
     void detectDevice();
     void detectHardware(const std::string &sdkVersion);
+    void detectPanel();
     bool alwaysOnSupported();
     Json remoteInfo(const Json &system);
     void refreshInputNames();
@@ -172,6 +173,9 @@ class StatsCollector {
     bool alwaysReadyScreenOn_ = false;
     Json powerTimersSeen_;
     bool deviceDetected_ = false;
+    // The panel service can answer empty just after start, so the cell is asked for again.
+    int panelTries_ = 4;
+    long long panelTriedAt_ = 0;
     Json device_ = Json::object();
     Json hardware_ = Json::object();
 };
