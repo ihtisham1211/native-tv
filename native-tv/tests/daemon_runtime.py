@@ -40,15 +40,19 @@ def unused_port_pair(excluded=()):
             continue
         first = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         second = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # The daemon serves icons to the network on the port after the pair.
+        third = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             first.bind(("127.0.0.1", port))
             second.bind(("127.0.0.1", port + 1))
+            third.bind(("127.0.0.1", port + 2))
             return port
         except OSError:
             pass
         finally:
             first.close()
             second.close()
+            third.close()
     raise RuntimeError("could not reserve consecutive test ports")
 
 
@@ -8240,6 +8244,10 @@ class DaemonRuntimeTests(unittest.TestCase):
                                   headers={"Authorization": "Bearer " + token})
                     try:
                         with urlopen(req, timeout=2):
+                            pass
+                        # The icon listener opens last, after the front door already answers.
+                        with urlopen("http://127.0.0.1:%d/icons/com.example.app.png" %
+                                     (publicPort + 2), timeout=2):
                             ready = True
                             break
                     except (OSError, URLError):
