@@ -32,7 +32,8 @@ the time the TV is on with its panel off, such as music, apart as **Screen
 off**, and the time LG's screen saver shows apart as **Screen saver**. Neither
 counts in the totals or the bars. The card shows today, the last 7 days and the last 30 days, a bar for
 each of the last 14 days with the five most watched apps and inputs over 30
-days, and the time for each of them. It updates every 30 seconds while the tab
+days, and the time for each of them. An input goes by the name of what is
+plugged into it, as in "PlayStation (HDMI2)". It updates every 30 seconds while the tab
 is open.
 
 The days are the viewing browser's own. The history stays on the TV, in

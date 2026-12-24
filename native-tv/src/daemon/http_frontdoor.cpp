@@ -2901,14 +2901,27 @@ bool HttpFrontDoor::nodeFreeSetupContext(bool, Json &context, std::string &) con
     return true;
 }
 
+// The history's keys are short ("hdmi2", "browser"); the installed apps' titles are by full
+// id. To the TV an input is an app too, titled HDMI2, so an input is named for what is
+// plugged into it, as on the Inputs cards.
+std::string HttpFrontDoor::watchTitle(const std::string &key, const std::string &appId) const {
+    if (names::hdmiPort(key).isNumber()) {
+        const Json name = lgSettingsInputNames()[key];
+        if (name.isString() && !name.string().empty())
+            return name.string() == names::input(key)["display"].string()
+                ? name.string() : names::inputTitle(key, name);
+    }
+    return statsCollector()->appTitles()[appId].string();
+}
+
 bool HttpFrontDoor::nodeFreeHistoryOverlay(int64_t, int64_t, const Json &ids, Json &overlay,
                                            std::string &) const {
-    // The installed apps' names for the ids the history holds: all Node added.
-    const Json known = statsCollector()->appTitles();
     Json titles = Json::object();
-    if (ids.isObject() && known.isObject()) {
-        for (const std::string &key : ids.keys())
-            if (known[key].isString()) titles.set(key, known[key]);
+    if (ids.isObject()) {
+        for (const std::string &key : ids.keys()) {
+            const std::string title = watchTitle(key, ids[key].string());
+            if (!title.empty()) titles.set(key, Json::text(title));
+        }
     }
     overlay = Json::object();
     overlay.set("titles", titles);
@@ -3264,7 +3277,10 @@ Json HttpFrontDoor::composeMqttTelemetry(const Json &system, const Json &extra) 
             std::lock_guard<std::mutex> lock(utcOffsetMutex_);
             offsetMinutes = utcOffsetMinutes_;
         }
-        options.watch = historyRecorder_->summary(nowMs, offsetMinutes);
+        options.watch = historyRecorder_->summary(
+            nowMs, offsetMinutes, [this](const std::string &key, const std::string &appId) {
+                return watchTitle(key, appId);
+            });
     }
 
     const Json capture = piccapStatus()->read();
