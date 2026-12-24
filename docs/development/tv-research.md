@@ -2129,3 +2129,6 @@ repeated them on a TV.
   has the kernel run modprobe for its driver: 1.6 times a second on a B8 and 1.2
   on a C2 with a retry every 5 s. `/sys/class/input` lists only the devices
   there are.
+- **The panel service can answer empty just after start** (its #1901).
+  `getOledCellInfo` and `getOledTconInfo` then have no cell or a placeholder, so
+  they are asked again.

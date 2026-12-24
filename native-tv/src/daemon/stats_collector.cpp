@@ -367,10 +367,21 @@ void StatsCollector::detectHardware(const std::string &sdkVersion) {
         const std::string chip = readTrimmed(rooted(deps_.systemRoot, "/proc/lg/base/chip_name"));
         if (!chip.empty()) hardware_.set("socArch", Json::text(socArchName(chip)));
     }
+    detectPanel();
+}
+
+void StatsCollector::detectPanel() {
+    --panelTries_;
+    panelTriedAt_ = deps_.nowMs();
     Json cell;
-    if (deps_.luna("com.webos.service.panelcontroller/getOledCellInfo", Json::object(), cell) &&
-        cell["cellInfo"].valid() && service::javascriptTruthy(cell["cellInfo"]))
-        hardware_.set("cell", cell["cellInfo"]);
+    if (!deps_.luna("com.webos.service.panelcontroller/getOledCellInfo", Json::object(), cell)) return;
+    if (!service::javascriptTruthy(cell["cellInfo"])) return;
+    // Only zeroes and punctuation is the placeholder given before the panel is read.
+    const std::string name = service::javascriptString(cell["cellInfo"]);
+    if (std::none_of(name.begin(), name.end(),
+                     [](unsigned char c) { return std::isalnum(c) && c != '0'; })) return;
+    panelTries_ = 0;
+    hardware_.set("cell", cell["cellInfo"]);
     Json tcon;
     if (deps_.luna("com.webos.service.panelcontroller/getOledTconInfo", Json::object(), tcon) &&
         tcon["tconParamForInstart"].isObject()) {
@@ -639,6 +650,7 @@ Json StatsCollector::collect(const Json &system) {
     if (!system["ok"].boolean()) return system;
 
     detectDevice();
+    if (panelTries_ > 0 && started - panelTriedAt_ >= 15000) detectPanel();
     if (!alwaysOnAsked_) {
         alwaysOnAsked_ = true;
         (void)alwaysOnSupported();
