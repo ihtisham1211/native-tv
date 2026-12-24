@@ -64,7 +64,11 @@ CTest starts the costliest tests first, so a test that takes minutes is given a
 four-core runner, the longest by four times) has one, and starts beside the rest instead
 of alone at the end. Without it the 257 tests took 465 s there; scheduling the same
 timings with it gives about 340 s, which is the work of the other tests divided by four
-plus the two `RUN_SERIAL` tests, which run alone.
+plus the `RUN_SERIAL` tests, which run alone. `native-child` and `native-volume-ceiling-runtime`
+are among them, as other tests' load changes the wake-ups and timing they measure.
+
+The sanitizer build gives the web server's workers a 1 MB stack in place of 256 KB, as
+AddressSanitizer's padding makes each frame larger.
 
 The legacy `test/` suites that tested the Node release are gone.
 `native-tv/contract/test-migration.json` records, for each of them, the native
