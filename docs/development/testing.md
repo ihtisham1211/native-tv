@@ -354,7 +354,9 @@ the daemon with and without `TVWEB_NATIVE_SERVICES=1`. The Alexa key on JavaScri
 per connection: CONNACK 4 and 5 are reported as "bad username or password" and "not authorized", a PINGRESP replaces the
 connect time as the latency, a broker that never answers a ping is dropped and the client connects again, and a broker
 that leaves its end open after DISCONNECT does not hold up the reconnect. `native-mqtt-tls`
-holds that a custom CA is trusted when given and an untrusted one is refused, and
+holds that a custom CA is trusted when given and an untrusted one is refused,
+`native-app-package-tls` that a package download whose certificate the TV's own list cannot check is
+tried once more with the roots Native Tv brings, and is still refused when those do not match, and
 `native-mqtt-command-router` that a remote key asks for no telemetry read and other commands do. `native-names` holds
 the full state table (which states have the screen on, and that an unknown or missing state is off) and
 `native-mqtt-state` that a screen reported on while the system is off stays OFF. `native-hdmi-inputs` covers an input the map

@@ -201,7 +201,7 @@ if(BUILD_TESTING)
     if(DEFINED ENV{CI})
       message(FATAL_ERROR "OpenSSL is required for the custom-CA MQTT TLS test")
     endif()
-    message(WARNING "openssl not found: native-mqtt-tls will be skipped")
+    message(WARNING "openssl not found: native-mqtt-tls and native-app-package-tls will be skipped")
     set(OPENSSL_EXECUTABLE "")
   endif()
   find_program(NODE_EXECUTABLE node)
@@ -496,6 +496,9 @@ if(BUILD_TESTING)
   target_link_libraries(native-app-package-fetcher-tests PRIVATE nativetv_http_server)
   target_compile_options(native-app-package-fetcher-tests PRIVATE -Wall -Wextra -Werror -UNDEBUG)
   add_test(NAME native-app-package-fetcher COMMAND native-app-package-fetcher-tests)
+  add_test(NAME native-app-package-tls COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/app_package_tls_fixture.py"
+    "$<TARGET_FILE:native-app-package-fetcher-tests>" "${OPENSSL_EXECUTABLE}")
   add_executable(native-app-package-inspector-tests tests/app_package_inspector.cpp)
   target_link_libraries(native-app-package-inspector-tests PRIVATE nativetv_tv_services)
   target_compile_options(native-app-package-inspector-tests PRIVATE
@@ -844,7 +847,7 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui/run.js")
   add_test(NAME native-service-port COMMAND ${NODE_EXECUTABLE}
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/service-port.js" "$<TARGET_FILE:nativetv-service>")
-  set_tests_properties(native-mqtt-tls native-process-contract native-ui-suites native-service-port
+  set_tests_properties(native-mqtt-tls native-app-package-tls native-process-contract native-ui-suites native-service-port
     PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME native-service-stuck-child-reaper COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/stuck_child_reaper_runtime.py"

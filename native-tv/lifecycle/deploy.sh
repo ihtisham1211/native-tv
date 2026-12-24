@@ -104,7 +104,8 @@ assets/screensavers/clock-date.qml assets/screensavers/filament.qml \
 assets/screensavers/currents.qml assets/screensavers/veils.qml \
 assets/screensavers/incense.qml assets/screensavers/murmuration.qml \
 assets/screensavers/vortex.qml assets/screensavers/neo.qml \
-assets/screensavers/tesseract.qml assets/screensavers/tesseract.js"
+assets/screensavers/tesseract.qml assets/screensavers/tesseract.js \
+assets/ca-roots.pem"
 
 for t in tar base64 fold; do
   command -v "$t" >/dev/null 2>&1 && continue

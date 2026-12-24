@@ -53,6 +53,7 @@
 #include "service/home_status.hpp"
 #include "service/piccap.hpp"
 #include "service/adblock_store.hpp"
+#include "service/app_package_fetcher.hpp"
 #include "service/history_recorder.hpp"
 #include "service/lg_settings.hpp"
 #include "service/oled_care.hpp"
@@ -896,6 +897,7 @@ int main(int argc, char **argv) {
         for (const std::string &warning : loaded.warnings)
             logger.warning(warning);
 
+        nativetv::service::AppPackageFetcher::setFallbackRoots(assetsRoot + "/ca-roots.pem");
         // The dashboard's dictionaries, beside its scripts, each read when a
         // dashboard first uses its language; with none, every message goes out
         // in English.
