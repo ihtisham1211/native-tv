@@ -84,6 +84,7 @@ const float &dockRise = active.dockRise;
 const float &dockEditLift = active.dockEditLift;
 const float &heroTop = active.heroTop;
 const float &dotsTop = active.dotsTop;
+const bool &settingsSplit = active.settingsSplit;
 } // namespace look
 namespace radius {
 const float &sm = active.sm;

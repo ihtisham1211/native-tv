@@ -1427,6 +1427,47 @@
       ]
     },
     {
+      "name": "apple-settings-section",
+      "time": 4500,
+      "fixture": "dashboard",
+      "args": [
+        "--screen",
+        "dashboard",
+        "--theme",
+        "n-apple-tv"
+      ],
+      "script": [
+        {
+          "at": 2500,
+          "key": "right"
+        },
+        {
+          "at": 2700,
+          "key": "down"
+        },
+        {
+          "at": 2850,
+          "key": "down"
+        },
+        {
+          "at": 3000,
+          "key": "down"
+        },
+        {
+          "at": 3150,
+          "key": "down"
+        },
+        {
+          "at": 3300,
+          "key": "down"
+        },
+        {
+          "at": 3450,
+          "key": "down"
+        }
+      ]
+    },
+    {
       "name": "apple-live-focus",
       "time": 15000,
       "fixture": "dashboard",

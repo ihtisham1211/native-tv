@@ -244,6 +244,9 @@ struct SettingsRow {
     float focus = 0;
     Enter enter;
 };
+// The room a row's value has: a third of the row, or what its title leaves where that is too little.
+float settingsValueWidth(const Glyphs &glyphs, float rowWidth, const std::string &title,
+                         const std::string &value, bool stepper);
 void settingsRow(Paint paint, const SettingsRow &row);
 // 68x38 in `rect`. `rowFocus` darkens the ring and knob once the row's fill turns light.
 void toggle(Paint paint, Rect rect, float on, float rowFocus = 0);

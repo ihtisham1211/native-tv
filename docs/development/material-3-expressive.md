@@ -42,7 +42,7 @@ The idle dim after 30 seconds and the screen saver's start time are not part of 
 
 ### n-apple-tv
 
-A theme in the manner of tvOS, after Apple's Human Interface Guidelines and the tvOS Home screen itself: a dock of landscape app tiles that lift when focused, a glass bar and a white focus fill. It changes how the screens look and where Home draws its bar, hero and apps, and no feature: rows, keys and data are the same code as in the other themes, with Search and Settings as two more tiles among Home's apps. Its departures from `n-google-tv`:
+A theme in the manner of tvOS, after Apple's Human Interface Guidelines and the tvOS Home screen itself: a dock of landscape app tiles that lift when focused, a glass bar and a white focus fill. It changes how the screens look and where Home draws its bar, hero and apps, and no feature: rows, keys and data are the same code as in the other themes, with Search and Settings as two more tiles among Home's apps and Settings' subsections as headings. Its departures from `n-google-tv`:
 
 | Token | n-apple-tv | n-google-tv | Reason |
 |---|---|---|---|
@@ -70,7 +70,9 @@ A theme in the manner of tvOS, after Apple's Human Interface Guidelines and the 
 | `look.sheen` | 0.3 | 0 | A diagonal light across a focused tile or card, white at 30% fading out by the middle. |
 | `look.shadowDy`, `shadowBlur`, `shadowAlpha` | 36, 90, 0.62 | 22, 56, 0.62 | A farther, softer shadow under the lifted item. |
 
-Everything else (the hero's content, the picks, the Apps, Inputs, Settings, Live, Details and Quick settings layouts, the type) is `n-google-tv`'s, in the new colours.
+| `look.settingsSplit` | true | false | Settings in two halves, as tvOS lays its settings out: one list at a time on the right (880 px from x 960, `layout.splitList*`), and on the left the section's icon on a 300 px tile, its name, and what the strip at the foot of the page says in the other themes: the focused row's words, "Back cancels" and what OK does. A section's subsections are headings in its list, because Apple advises against a segmented control beside other focusable items. Rows keep the kit's 84 px and 8 px gap, where tvOS's are farther apart, so all ten sections fit without scrolling; the name is `type::headline` (56/72) for tvOS's Title 2 (57/66); and the tile is 300 px, not half the column, so six lines, the longest description, fit above the OK hint. The hint ends at 914 px, clear of the toast that asks for a second OK. |
+
+Everything else (the hero's content, the picks, the Apps, Inputs, Live, Details and Quick settings layouts, the type) is `n-google-tv`'s, in the new colours.
 
 The goldens `apple-*` show the screens. The Native Tv remote may have no touch surface, so tvOS's tilt and layered-icon parallax are not drawn: the renderer scales in 2D only. It has no backdrop blur either, so the dock and the bar are translucent fills with a hairline, not frosted glass, and the Top Shelf is the feed's current pick as a still picture, not video.
 

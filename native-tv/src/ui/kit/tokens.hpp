@@ -89,6 +89,7 @@ struct Palette {
     float dockEditLift;
     float heroTop;
     float dotsTop;
+    bool settingsSplit;
     float sm;
     float md;
     float lg;
@@ -151,6 +152,7 @@ constexpr Palette nGoogleTv = {
     240,
     226,
     488,
+    false,
     8,
     12,
     20,
@@ -213,6 +215,7 @@ constexpr Palette nOledCare = {
     240,
     226,
     488,
+    false,
     8,
     12,
     20,
@@ -275,6 +278,7 @@ constexpr Palette nAppleTv = {
     240,
     150,
     686,
+    true,
     10,
     18,
     26,
@@ -355,6 +359,7 @@ extern const float &dockRise;
 extern const float &dockEditLift;
 extern const float &heroTop;
 extern const float &dotsTop;
+extern const bool &settingsSplit;
 } // namespace look
 namespace type {
 constexpr const char *family = "Google Sans Flex";
@@ -490,6 +495,17 @@ constexpr float keyWide = 120;
 constexpr float keySpace = 450;
 constexpr float keyDone = 260;
 constexpr float appNameGap = 12;
+constexpr float splitListX = 960;
+constexpr float splitListW = 880;
+constexpr float splitListTop = 76;
+constexpr float splitListBottom = 1006;
+constexpr float splitHeadTop = 60;
+constexpr float splitTextW = 680;
+constexpr float splitTile = 300;
+constexpr float splitTileTop = 160;
+constexpr float splitIcon = 128;
+constexpr float splitTitleGap = 32;
+constexpr float splitHintTop = 884;
 constexpr int dotSlots = 6;
 constexpr int tileCols = 6;
 constexpr int statCols = 4;
