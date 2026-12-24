@@ -103,10 +103,16 @@ target_link_libraries(nativetv_daemon PUBLIC nativetv_core nativetv_client_confi
   Threads::Threads PkgConfig::CURL)
 target_link_libraries(nativetv_daemon PUBLIC nativetv_history)
 target_compile_options(nativetv_daemon PRIVATE -Wall -Wextra -Werror)
+set(CIVETWEB_STACK_SIZE 262144)
+if(NATIVETV_SANITIZE)
+  # The sanitizer's padded frames overflow that where setControl runs inside setControl
+  # (the privacy actions).
+  set(CIVETWEB_STACK_SIZE 1048576)
+endif()
 add_library(civetweb STATIC third_party/civetweb/src/civetweb.c)
 target_include_directories(civetweb PUBLIC third_party/civetweb)
 target_compile_definitions(civetweb PRIVATE USE_IPV6 NO_SSL NO_CGI NO_WEBSOCKET
-  NO_ZLIB NO_LUA NO_DUKTAPE USE_STACK_SIZE=262144)
+  NO_ZLIB NO_LUA NO_DUKTAPE USE_STACK_SIZE=${CIVETWEB_STACK_SIZE})
 target_link_libraries(civetweb PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 add_library(nativetv_http_server src/daemon/http_auth.cpp src/daemon/http_csrf.cpp
   src/daemon/http_caps.cpp src/daemon/http_frontdoor.cpp
@@ -434,6 +440,8 @@ if(BUILD_TESTING)
   target_link_libraries(native-child-tests PRIVATE nativetv_daemon)
   target_compile_options(native-child-tests PRIVATE -Wall -Wextra -Werror)
   add_test(NAME native-child COMMAND native-child-tests)
+  # Counts context switches, which other tests running beside it add to.
+  set_tests_properties(native-child PROPERTIES RUN_SERIAL TRUE)
   add_executable(native-fake-luna-send tests/fake_luna_send.cpp)
   target_link_libraries(native-fake-luna-send PRIVATE nativetv_core Threads::Threads)
   target_compile_options(native-fake-luna-send PRIVATE -Wall -Wextra -Werror)
@@ -794,6 +802,8 @@ if(BUILD_TESTING)
     NATIVETV_FAKE_LUNA_SEND="$<TARGET_FILE:native-fake-luna-send>")
   add_dependencies(native-volume-ceiling-runtime-tests native-fake-luna-send)
   add_test(NAME native-volume-ceiling-runtime COMMAND native-volume-ceiling-runtime-tests)
+  # Its checks come every 50 ms, which a loaded machine falls behind.
+  set_tests_properties(native-volume-ceiling-runtime PROPERTIES RUN_SERIAL TRUE)
   add_executable(native-mqtt-tls-probe tests/mqtt_tls_probe.cpp)
   target_link_libraries(native-mqtt-tls-probe PRIVATE nativetv_daemon)
   target_compile_options(native-mqtt-tls-probe PRIVATE -Wall -Wextra -Werror)
