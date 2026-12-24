@@ -26,6 +26,11 @@ const std::vector<std::string> kAdHosts = {
     "api.alphonso.tv", "tvads.alphonso.tv", "sync.alphonso.tv",
     "tr.alphonso.tv", "tn.alphonso.tv", "insights.alphonso.tv",
     "bwlkup.alphonso.tv", "eu-acr86.alphonso.tv",
+    // Contacted by a B8 (webOS 4.4.3) in the UK, the last two when LG's Content Store
+    // opened (upstream Glasshouse #2603). No file on the TV names them.
+    "eu-acr21.alphonso.tv", "eu-acr111.alphonso.tv", "eu-bl-server.alphonso.tv",
+    "eu-clockskew.alphonso.tv", "cdn-aas-campaigns.alphonso.tv",
+    "eu-ssp-pix.adstk.io", "media.bidr.io",
     "ad.doubleclick.net", "googleads.g.doubleclick.net",
     "stats.g.doubleclick.net", "securepubads.g.doubleclick.net",
     "pubads.g.doubleclick.net", "cm.g.doubleclick.net",

@@ -137,7 +137,19 @@ void checkStore() {
                   sinkholed(readFile(tree.data + "/adblock_hosts"), "ngfts.lge.com"),
               "changing tiers rewrites the mounted table without another bind mount");
 
+        const std::string details = tree.system + "/mnt/lg/cmn_data/swupdate/Image_Update_Info.xml";
+        check(std::system(("mkdir -p " + tree.system + "/mnt/lg/cmn_data/swupdate").c_str()) == 0,
+              "the update folder is made");
+        writeFile(details, "<update/>");
+        check(store.restoreAtBoot(true) && readFile(details) == "<update/>",
+              "LG's update details stay while updates are allowed");
         Json updateBlock = store.setTvUpdatesBlocked(true, true);
+        check(readFile(details).empty(), "blocking updates discards LG's update details");
+        writeFile(details, "<update/>");
+        check(store.restoreAtBoot(true) && readFile(details).empty(),
+              "and so does each start while they are blocked");
+        check(std::system(("rm -rf " + tree.system + "/mnt").c_str()) == 0,
+              "the update folder is removed");
         check(updateBlock["ok"].boolean() && updateBlock["tvUpdatesBlocked"].boolean() &&
                   sinkholed(readFile(tree.data + "/adblock_hosts"), "snu.lge.com"),
               "TV update blocking shares and refreshes the same table");

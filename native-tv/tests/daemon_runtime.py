@@ -10018,6 +10018,64 @@ class DaemonRuntimeTests(unittest.TestCase):
                     output = process.communicate(timeout=3)[0]
             self.assertNotIn("state bridge", output)
 
+    def test_native_watch_time_names_inputs_and_lg_apps(self):
+        # The history's keys are short; an input goes by what is plugged into it, and one
+        # of LG's own apps by its title, in months written before this start too.
+        binary = Path(sys.argv[1]).resolve()
+        publicPort = unused_port_pair()
+        token = "watch-names-token"
+        with tempfile.TemporaryDirectory(prefix="nativetv-native-watch-") as folder:
+            root = Path(folder)
+            assets = root / "assets"
+            assets.mkdir()
+            (assets / "ui.html").write_text("<html>dashboard</html>")
+            (root / "history").mkdir()
+            hour = time.strftime("%Y-%m-%dT%H", time.gmtime())
+            (root / "history" / (hour[:7] + ".json")).write_text(json.dumps({
+                "v": 1, "hours": {hour: {"hdmi1": 600, "hdmi2": 300, "browser": 200}},
+                "titles": {},
+                "ids": {"hdmi1": "com.webos.app.hdmi1", "hdmi2": "com.webos.app.hdmi2",
+                        "browser": "com.webos.app.browser"}}))
+            config = root / "config.json"
+            config.write_text(json.dumps({"host": "127.0.0.1", "port": publicPort,
+                                          "token": token, "history": {"enabled": True}}))
+            environment = os.environ.copy()
+            environment.pop("TVWEB_PROXY_SECRET", None)
+            environment["TVWEB_NODE_FREE"] = "1"
+            environment["TVWEB_NATIVE_STATE"] = "1"
+            environment["TVWEB_NATIVE_HISTORY"] = "1"
+            environment["TVWEB_LUNA_SEND"] = str(binary.parent / "native-fake-luna-send")
+            environment["TVWEB_DATA_DIR"] = str(root)
+            environment["NATIVETV_FAKE_LUNA_MODE"] = "emulator"
+            environment["NATIVETV_FAKE_LUNA_APPS"] = json.dumps(
+                [{"id": "com.webos.app.browser", "title": "Web Browser"}])
+            process = subprocess.Popen(
+                [str(binary), "--config", str(config), "--heartbeat", str(root / "beat"),
+                 "--workers", "4", "--listen", "--assets-root", str(assets)],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=environment)
+            titles = {}
+            try:
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline and process.poll() is None:
+                    try:
+                        for path in ("/api/stats", "/api/history?days=2"):
+                            with urlopen(Request("http://127.0.0.1:%d%s" % (publicPort, path),
+                                                 headers={"Authorization": "Bearer " + token}),
+                                         timeout=10) as response:
+                                titles = json.loads(response.read()).get("titles", {})
+                        if titles.get("browser"):
+                            break
+                    except (OSError, URLError):
+                        pass
+                    time.sleep(0.1)
+            finally:
+                if process.poll() is None:
+                    process.send_signal(signal.SIGTERM)
+                output = process.communicate(timeout=8)[0]
+            self.assertEqual(titles.get("hdmi1"), "Console (HDMI1)", output[-2000:])
+            self.assertEqual(titles.get("hdmi2"), "HDMI 2")
+            self.assertEqual(titles.get("browser"), "Web Browser")
+
     def test_native_stats_reuse_and_invalidation(self):
         binary = Path(sys.argv[1]).resolve()
         fakeLuna = binary.parent / "native-fake-luna-send"
@@ -13317,6 +13375,8 @@ class DaemonRuntimeTests(unittest.TestCase):
             environment["TVWEB_DATA_DIR"] = str(root)
             environment["TVWEB_PROXY_SECRET"] = secret
             environment["TVWEB_NATIVE_STATE"] = "1"
+            # Seen on an earlier run; this start's own read finds no sensor.
+            (root / "light_sensor_seen").write_text("1\n")
             environment["TVWEB_NATIVE_MQTT_SHADOW"] = "1"
             environment["TVWEB_NATIVE_MQTT_DISCOVERY"] = "1"
             environment["NATIVETV_FAKE_LUNA_MODE"] = "mqtt-discovery"
@@ -13442,6 +13502,11 @@ class DaemonRuntimeTests(unittest.TestCase):
                                          "homeassistant_native/sensor/"
                                          "migration_fixture_native/soc_temperature/config" and
                                          message[1])
+                    self.assertTrue(any(
+                        message[0] == "homeassistant_native/sensor/"
+                                      "migration_fixture_native/ambient_light/config" and
+                        message[1] for message in brokerMessages),
+                        "a light sensor seen before must stay in Home Assistant")
                     configPayload = json.loads(configMessage[1])
                     self.assertEqual(configPayload["state_topic"],
                                      "migration_native/telemetry")

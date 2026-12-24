@@ -28,6 +28,7 @@
 #include "daemon/logger.hpp"
 #include "daemon/luna.hpp"
 #include "daemon/json_file.hpp"
+#include "daemon/media_seen.hpp"
 #include "daemon/mqtt_availability.hpp"
 #include "daemon/mqtt_client.hpp"
 #include "daemon/mqtt_command_router.hpp"
@@ -441,7 +442,11 @@ nativetv::Json mqttShadowDiscoveryCapabilities(
     capabilities.set("thermalPresent", Json::flag(system["thermalPresent"].boolean()));
     capabilities.set("emmcWearPresent",
         Json::flag(system["emmcWearPresent"].boolean()));
-    setProbe("hasLightSensor");
+    // Kept once seen: a first read that fails, as from standby, must not withdraw the entity.
+    if (access((dataRoot + "/light_sensor_seen").c_str(), F_OK) == 0)
+        capabilities.set("hasLightSensor", Json::flag(true));
+    else
+        setProbe("hasLightSensor");
     capabilities.set("hasRemoteButtons", Json::flag(remoteButtons));
     capabilities.set("hasGpuClock", Json::flag(system["gpuHz"].isNumber()));
     capabilities.set("watchHistory", Json::flag(watchHistory));
@@ -2346,6 +2351,8 @@ int main(int argc, char **argv) {
                                             break;
                                         }
                                     }
+                                    if (present)
+                                        (void)markMediaSeen(dataDirectory() + "/light_sensor_seen");
                                     mqttShadowDiscovery->probedCapabilities.set(
                                         "hasLightSensor", Json::flag(present));
                                     finishInput("ambient-light capability");

@@ -2126,6 +2126,21 @@ repeated them on a TV.
 - **The ad servers take LG's macro-regions.** A C1 (webOS 6.5) looked up
   `eu7.info.lgsmartad.com`; LG's SDP names use `eu7`, `af`, `as`, `la`, `me`
   and `na` besides `aic`, `eic`, `kic` and `eu`.
+- **The Magic Remote sends a key when its pointer times out.** Code 1199,
+  `KEY_LGE_CURSOR_HIDE` (a G2, webOS 7.3.1), with nothing pressed (its #2392).
+- **sam lists a launched app late.** It answers a launch before `running` has the
+  app: a G3 (webOS 10.3) did not have LG's screen saver 14 ms later
+  (its #2440).
+- **A receiver can be two CEC devices.** An STR-AN1000 on a C1 is listed twice
+  with one name and physical address, as a tuner and as an audio system
+  (logical address 5). Waking it takes the audio system's (its #2109).
+- **`pnwash/jobScope` does not mean a panel cycle is running.** An OLED65E6V
+  (webOS 3) keeps it at 1 with the TV on and none running. `pnwash/state` starts
+  with 2 only while one does (its #2329).
+- **LG's update message outlives a block on its update servers.** It comes from
+  the details saved in `/mnt/lg/cmn_data/swupdate/Image_Update_Info.xml` and
+  `Package_Update_Info.xml`: a 55NANO796PC (webOS 5) showed it at every start,
+  with the update check off, until they were deleted (its #2349).
 - **Opening an empty input node runs modprobe.** webOS makes `/dev/input/event0`
   to `event15` whether or not a device is behind each, and opening one with none
   has the kernel run modprobe for its driver: 1.6 times a second on a B8 and 1.2

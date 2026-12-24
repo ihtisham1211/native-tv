@@ -2901,17 +2901,33 @@ bool HttpFrontDoor::nodeFreeSetupContext(bool, Json &context, std::string &) con
     return true;
 }
 
+// Names for watch time's keys, which are short ("hdmi2", "browser"), from `ids`, key to full
+// app id; the installed apps' titles are by full id. To the TV an input is an app too, titled
+// HDMI2, so an input is named for what is plugged into it, as on the Inputs cards. Can wait on
+// the TV, once: not for the event loop's thread.
+Json HttpFrontDoor::watchTitles(const Json &ids) const {
+    Json titles = Json::object();
+    if (!ids.isObject()) return titles;
+    const Json apps = statsCollector()->appTitles();
+    Json inputNames;
+    for (const std::string &key : ids.keys()) {
+        std::string title = apps[ids[key].string()].string();
+        if (names::hdmiPort(key).isNumber()) {
+            if (!inputNames.valid()) inputNames = lgSettingsInputNames();
+            const Json name = inputNames[key];
+            if (name.isString() && !name.string().empty())
+                title = name.string() == names::input(key)["display"].string()
+                    ? name.string() : names::inputTitle(key, name);
+        }
+        if (!title.empty()) titles.set(key, Json::text(title));
+    }
+    return titles;
+}
+
 bool HttpFrontDoor::nodeFreeHistoryOverlay(int64_t, int64_t, const Json &ids, Json &overlay,
                                            std::string &) const {
-    // The installed apps' names for the ids the history holds: all Node added.
-    const Json known = statsCollector()->appTitles();
-    Json titles = Json::object();
-    if (ids.isObject() && known.isObject()) {
-        for (const std::string &key : ids.keys())
-            if (known[key].isString()) titles.set(key, known[key]);
-    }
     overlay = Json::object();
-    overlay.set("titles", titles);
+    overlay.set("titles", watchTitles(ids));
     return true;
 }
 
@@ -3264,7 +3280,12 @@ Json HttpFrontDoor::composeMqttTelemetry(const Json &system, const Json &extra) 
             std::lock_guard<std::mutex> lock(utcOffsetMutex_);
             offsetMinutes = utcOffsetMinutes_;
         }
-        options.watch = historyRecorder_->summary(nowMs, offsetMinutes);
+        options.watch = historyRecorder_->summary(
+            nowMs, offsetMinutes, [this](const std::string &key, const std::string &appId) {
+                Json ids = Json::object();
+                ids.set(key, Json::text(appId));
+                return watchTitles(ids)[key].string();
+            });
     }
 
     const Json capture = piccapStatus()->read();

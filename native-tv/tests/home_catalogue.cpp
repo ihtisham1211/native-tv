@@ -53,6 +53,18 @@ int main() {
     assert(devices[1]["uniqueId"].isNumber() && devices[1]["uniqueId"].number() == 5);
     assert(!devices[2].has("uniqueId") && !devices[0].has("uniqueId"));
 
+    // One device listed twice at an address, as a tuner and an audio system, is one tile
+    // with the audio system's id; the same name at another address stays its own.
+    const Json twins = service::homeCatalogueDevices(Json::parse(
+        R"({"devices":[{"id":"HDMI_1","connected":true,"subList":[
+            {"id":"SIMPLINK","osdName":"STR-AN1000","depth":1,"physicalAddress":4096,"uniqueId":3},
+            {"id":"SIMPLINK","osdName":"STR-AN1000 ","depth":1,"physicalAddress":4096,"uniqueId":5},
+            {"id":"SIMPLINK","osdName":"Player","depth":2,"physicalAddress":4352,"uniqueId":4},
+            {"id":"SIMPLINK","osdName":"Player","depth":2,"physicalAddress":4608,"uniqueId":8}
+          ]}]})"));
+    assert(twins.size() == 3 && twins[0]["uniqueId"].number() == 5);
+    assert(twins[1]["uniqueId"].number() == 4 && twins[2]["uniqueId"].number() == 8);
+
     const Json rawDocument = Json::parse(
         R"({"channels":["channel-1","channel-2"],
            "order":{"app":["com.webos.app.netflix"],"dev":["hdmi1"]},

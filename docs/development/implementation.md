@@ -980,7 +980,9 @@ both tiers. It is a manually selected subset verified against
 (18 October 2026); its MIT notice is carried in the module. The set includes
 Google/DoubleClick, Amazon, Microsoft/Xandr, advertising exchanges and app
 analytics. Playback, authentication, shared CDN and LG platform domains are
-left out of this expansion.
+left out of this expansion. Two more ad companies, `eu-ssp-pix.adstk.io` and
+`media.bidr.io`, come from upstream Glasshouse's capture of a B8 (webOS 4.4.3) opening
+the Content Store.
 
 The TV scans the hosts file during resolution, so this is deliberately a
 small selection rather than the upstream list's tens of thousands of names.
