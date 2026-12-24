@@ -378,7 +378,7 @@ class HttpFrontDoor {
     void handleSavedPage(HttpExchange &exchange) const;
     Json collectLgSettingsData(const std::vector<std::string> &sections) const;
     Json lgSettingsInputNames() const;
-    std::string watchTitle(const std::string &key, const std::string &appId) const;
+    Json watchTitles(const Json &ids) const;
     void invalidateLgSettingsCache() const;
     // fromMqtt: the command came from the broker, which has no admin session to send, so
     // the admin PIN does not apply (executeMqttControl).

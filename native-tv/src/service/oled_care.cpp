@@ -51,9 +51,8 @@ std::string readTrimmed(const std::string &root, const std::string &path) {
 // only where there is no state file, as an OLED65E6V (webOS 3) keeps it at 1 with the TV on
 // and no cycle running.
 bool panelCycleRunning(const std::string &root) {
-    const std::string state = readTrimmed(root, "/mnt/lg/cmn_data/pnwash/state");
-    if (!state.empty())
-        return state[0] == '2';
+    if (exists(rootedPath(root, "/mnt/lg/cmn_data/pnwash/state")))
+        return readTrimmed(root, "/mnt/lg/cmn_data/pnwash/state").compare(0, 1, "2") == 0;
     return readTrimmed(root, "/mnt/lg/cmn_data/pnwash/jobScope") == "1";
 }
 

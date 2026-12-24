@@ -2901,30 +2901,33 @@ bool HttpFrontDoor::nodeFreeSetupContext(bool, Json &context, std::string &) con
     return true;
 }
 
-// The history's keys are short ("hdmi2", "browser"); the installed apps' titles are by full
-// id. To the TV an input is an app too, titled HDMI2, so an input is named for what is
-// plugged into it, as on the Inputs cards.
-std::string HttpFrontDoor::watchTitle(const std::string &key, const std::string &appId) const {
-    if (names::hdmiPort(key).isNumber()) {
-        const Json name = lgSettingsInputNames()[key];
-        if (name.isString() && !name.string().empty())
-            return name.string() == names::input(key)["display"].string()
-                ? name.string() : names::inputTitle(key, name);
+// Names for watch time's keys, which are short ("hdmi2", "browser"), from `ids`, key to full
+// app id; the installed apps' titles are by full id. To the TV an input is an app too, titled
+// HDMI2, so an input is named for what is plugged into it, as on the Inputs cards. Can wait on
+// the TV, once: not for the event loop's thread.
+Json HttpFrontDoor::watchTitles(const Json &ids) const {
+    Json titles = Json::object();
+    if (!ids.isObject()) return titles;
+    const Json apps = statsCollector()->appTitles();
+    Json inputNames;
+    for (const std::string &key : ids.keys()) {
+        std::string title = apps[ids[key].string()].string();
+        if (names::hdmiPort(key).isNumber()) {
+            if (!inputNames.valid()) inputNames = lgSettingsInputNames();
+            const Json name = inputNames[key];
+            if (name.isString() && !name.string().empty())
+                title = name.string() == names::input(key)["display"].string()
+                    ? name.string() : names::inputTitle(key, name);
+        }
+        if (!title.empty()) titles.set(key, Json::text(title));
     }
-    return statsCollector()->appTitles()[appId].string();
+    return titles;
 }
 
 bool HttpFrontDoor::nodeFreeHistoryOverlay(int64_t, int64_t, const Json &ids, Json &overlay,
                                            std::string &) const {
-    Json titles = Json::object();
-    if (ids.isObject()) {
-        for (const std::string &key : ids.keys()) {
-            const std::string title = watchTitle(key, ids[key].string());
-            if (!title.empty()) titles.set(key, Json::text(title));
-        }
-    }
     overlay = Json::object();
-    overlay.set("titles", titles);
+    overlay.set("titles", watchTitles(ids));
     return true;
 }
 
@@ -3279,7 +3282,9 @@ Json HttpFrontDoor::composeMqttTelemetry(const Json &system, const Json &extra) 
         }
         options.watch = historyRecorder_->summary(
             nowMs, offsetMinutes, [this](const std::string &key, const std::string &appId) {
-                return watchTitle(key, appId);
+                Json ids = Json::object();
+                ids.set(key, Json::text(appId));
+                return watchTitles(ids)[key].string();
             });
     }
 

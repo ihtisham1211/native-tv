@@ -229,8 +229,8 @@ void testOledStatsProtections() {
         check(status() == idle, "a state file of 0 is not a running cycle, whatever jobScope says");
         write(root, pnwash + "state", "2");
         check(status() != idle, "a state file of 2 is");
-        write(root, pnwash + "state", "");
-        check(status() != idle, "jobScope decides where there is no state");
+        check(std::remove((root + pnwash + "state").c_str()) == 0, "the state file is removed");
+        check(status() != idle, "jobScope decides where there is no state file");
         removeTree(root);
     }
     {
