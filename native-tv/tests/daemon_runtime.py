@@ -10144,6 +10144,40 @@ class DaemonRuntimeTests(unittest.TestCase):
             self.assertNotIn("state bridge", output, "the daemon tried to tell a Node that is not there")
             self.assertNotIn("native service unavailable", output)
 
+    def test_native_stop_ends_the_subscription_of_native_tv_home(self):
+        binary = Path(sys.argv[1]).resolve()
+        with tempfile.TemporaryDirectory(prefix="nativetv-stop-home-") as folder:
+            root = Path(folder)
+            for made in ("data", "assets", "system/etc", "proc"):
+                (root / made).mkdir(parents=True)
+            (root / "system/etc/issue").write_text("webOS TV 9.2.2\n")
+            (root / "data/home.json").write_text(json.dumps({"enabled": True, "picture": True}))
+            config = root / "config.json"
+            config.write_text(json.dumps({"host": "127.0.0.1", "port": unused_port_pair()}))
+            details = root / "luna-details.jsonl"
+            environment = os.environ.copy()
+            environment["TVWEB_LUNA_SEND"] = str(binary.parent / "native-fake-luna-send")
+            environment["TVWEB_DATA_DIR"] = str(root / "data")
+            environment["NATIVETV_FAKE_LUNA_DETAILS"] = str(details)
+            process = subprocess.Popen(
+                [str(binary), "--config", str(config), "--heartbeat", str(root / "tvweb.beat"),
+                 "--workers", "4", "--listen", "--assets-root", str(root / "assets"),
+                 "--proc-root", str(root / "proc"), "--system-root", str(root / "system")],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment)
+            try:
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline and not (
+                        details.exists() and "videooutput" in details.read_text()):
+                    time.sleep(0.05)
+                self.assertIn("videooutput", details.read_text(), "Home follows the video on screen")
+                process.send_signal(signal.SIGTERM)
+                # tvwebctl kills a daemon that is still there after 8 s.
+                self.assertEqual(process.wait(timeout=20), 0)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+
     def test_native_default_start_is_node_free_and_retires_the_node_release(self):
         # tvwebctl starts `nativetv-daemon --listen` and nothing else: no Node port, no
         # secret, no switch. An install updated from the last Node release still holds

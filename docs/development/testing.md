@@ -631,6 +631,8 @@ the native Quick settings drawer; compositor captures verified the result.
 The [native README](https://github.com/ihtisham1211/native-tv/blob/main/native-tv/README.md) records tested hardware and
 migration limits.
 
+`test_native_stop_ends_the_subscription_of_native_tv_home` stops the daemon while Native Tv Home and its Picture details are on, and has it exit by itself: `tvwebctl` kills one still there after 8 seconds.
+
 The daemon's remote-key reconcile (`/_internal/remote-keys/apply`, secret-guarded) does the start-up, settings-change, power and half-hourly reapply of the keys, the Home key and the starting message. `test_native_webos11_remote_keys_read_and_write` calls the route (refused without the secret). It also waits past the log
 watcher's 200 ms poll after the AI key is restored and checks the LG record has not come back: `JsonFile::load()` restores a
 missing file from its `.last-good` copy, so a record deleted on purpose now takes the copy with it.
