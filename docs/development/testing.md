@@ -47,6 +47,11 @@ logs each call) and drives it over HTTP. Real captured TV data lives in
 and a C4 (webOS 9), and receiver and settings dumps. Expected values recorded
 from the former Node server are in `native-tv/tests/fixtures/*.json`.
 
+`test_dashboard_password_shuts_every_route_until_signed_in` reads its routes from
+`native-tv/contract/routes.json` and asks for each with every method, so a route added there is
+checked against the dashboard's password without a change to the test. A request with a loopback peer
+and a network address as its Host stands in for a phone.
+
 `node native-tv/tests/ui/run.js [filter]` runs the UI suites.
 `test-hbc-launch.js` checks that the Homebrew launcher opens the native app, attempts setup once if the app is unavailable and offers a retry after a refusal.
 

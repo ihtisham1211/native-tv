@@ -365,6 +365,35 @@ link would. It is refused while the PIN is the default, since anyone on the
 network could try 0000 and would get the token. Onboarding sets the PIN on the
 TV-only setup route (`action: "adminPin"`), and the first PIN from the network
 needs the token, so a machine on a token-less install cannot set it first.
+While the dashboard has a password, `/api/admin/login` answers nobody, signed in
+or not: the PIN would otherwise hand out the token, which opens more than the
+password does.
+
+## Dashboard password
+
+`service/dashboard_password.{hpp,cpp}` keeps the web dashboard's optional
+password in `dashboard-password.json`, hashed as the PIN is
+(`service/secret_hash`) but with 100,000 rounds, and the browsers signed in with
+it. A browser's key is 256 random bits; the file has its SHA-256, so a restart
+signs nobody out and the file lets nobody in. A file that is there and is not
+usable counts as a password nothing matches, and only the TV can clear it.
+
+A hash is worked out without holding the lock that every request takes to check
+its cookie, one at a time, so a wrong try is counted before it is hashed:
+guesses sent at once would otherwise all pass the limit.
+
+The gate is the first thing in `HttpFrontDoor::dispatch()`. While a password is
+set, a request that is not from the TV (`loopbackRequest()`), has no valid token
+and carries no signed-in `nativetv_signin` cookie is answered by
+`answerSignedOut()` alone: the sign-in route, the static files, or a 401 with
+`"password": true`, on which `ui/core.js` raises the sign-in. Nothing falls
+through from it, so a new route is covered without being listed, and so is a
+path the static handler decodes but the routes do not.
+
+A signed-in browser passes the gate without having the token.
+`requestIsTokenHolder()` is the check where only the token will do; testing that
+a token is configured is not enough. The TV turns a forgotten password off with
+`passwordOff`, an action of the TV-only `POST /api/setup`.
 
 ## TV pages and their design system
 

@@ -2767,6 +2767,96 @@
                 </button>
               </div>
             </div>
+            <div class="prot-row" id="password-row">
+              <div class="prot-main">
+                <div class="prot-title" data-t="server.password.title">
+                  Dashboard password
+                </div>
+                <div class="prot-desc" data-t="server.password.desc">
+                  Asked when a phone or computer opens this dashboard. The TV
+                  itself and Home Assistant are not asked. It crosses the
+                  network unencrypted, so use one that is used nowhere else.
+                </div>
+                <div class="prot-desc" id="password-state"></div>
+              </div>
+              <div>
+                <form
+                  class="toast-form"
+                  id="password-form"
+                  onsubmit="
+                    event.preventDefault();
+                    changePassword(false);
+                  "
+                >
+                  <input
+                    type="text"
+                    name="username"
+                    autocomplete="username"
+                    value="Native Tv"
+                    translate="no"
+                    readonly
+                    hidden
+                  />
+                  <input
+                    type="password"
+                    id="password-current"
+                    autocomplete="current-password"
+                    maxlength="200"
+                    hidden
+                    placeholder="Current password"
+                    data-t-placeholder="server.password.current"
+                    aria-label="Current password"
+                    data-t-aria-label="server.password.current"
+                  />
+                  <input
+                    type="password"
+                    id="password-new"
+                    autocomplete="new-password"
+                    minlength="8"
+                    maxlength="200"
+                    required
+                    placeholder="New password"
+                    data-t-placeholder="server.password.new"
+                    aria-label="New password"
+                    data-t-aria-label="server.password.new"
+                  />
+                  <button type="submit" id="password-save">&mdash;</button>
+                </form>
+                <div class="btns acts">
+                  <button
+                    type="button"
+                    class="link-btn"
+                    id="password-remove"
+                    hidden
+                    onclick="removePassword()"
+                    data-t="server.password.remove"
+                  >
+                    Remove the password
+                  </button>
+                  <button
+                    type="button"
+                    class="link-btn"
+                    id="password-out"
+                    hidden
+                    onclick="signOut(false)"
+                    data-t="server.password.out"
+                  >
+                    Sign out
+                  </button>
+                  <button
+                    type="button"
+                    class="link-btn"
+                    id="password-out-all"
+                    hidden
+                    onclick="signOut(true)"
+                    data-t="server.password.outAll"
+                  >
+                    Sign out everywhere
+                  </button>
+                </div>
+                <div class="sub" id="password-msg" role="status" hidden></div>
+              </div>
+            </div>
             <div class="prot-row">
               <div class="prot-main">
                 <div class="prot-title" data-t="server.backup.title">

@@ -62,6 +62,7 @@ Native Tv grew out of [Glasshouse](https://github.com/rorygallagher2024/glasshou
 * **Privacy and cleanup**
   * **[Privacy: see what the TV collects, and switch it off](https://ihtisham1211.github.io/native-tv/dashboard/privacy/).** Whether LG's content-recognition engine is running, the advertising identifier and every recorded data agreement, most of them switchable; an on-TV blocker for LG's ad and telemetry endpoints, with its list for a router, Pi-hole or AdGuard Home; a switch for the two diagnostics services that upload to LG, and for the debug and fault log uploads that LG's own menus have no switch for. [What LG's ACR does](https://ihtisham1211.github.io/native-tv/administration/acr/).
   * **[Debloat and home screen cleanup](https://ihtisham1211.github.io/native-tv/dashboard/apps/).** Install apps from the Homebrew Channel catalogue, uninstall LG apps, disable background services ([the list](https://ihtisham1211.github.io/native-tv/dashboard/apps/#turn-off-lgs-bloatware-background-services)), hide built-in apps from the launcher, and on webOS 9 strip LG's Home screen down to apps and inputs.
+  * **[Dashboard password](https://ihtisham1211.github.io/native-tv/administration/security/#the-dashboards-password).** Optional: phones and computers sign in to open the dashboard, while the TV and Home Assistant carry on without it. A forgotten one is turned off on the TV.
   * **[Admin PIN](https://ihtisham1211.github.io/native-tv/administration/security/).** A four-digit PIN, asked in the TV's first-run setup, guards installing and removing apps, SSH keys, restoring a backup and power actions, on the TV and in the dashboard.
 * **OLED care and power**
   * **[OLED care](https://ihtisham1211.github.io/native-tv/dashboard/oled-care/).** Panel hours, compensation cycle progress, Pixel Refresher scheduling and failure alerts, and switches for screen shift, logo dimming, ASBL and Global Stress Reduction, normally reachable only from the service menu.
@@ -221,7 +222,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. [Native
 
 ## Security
 
-The dashboard has **no authentication by default**, for frictionless control from any phone or browser on a trusted local network. **Never expose port 8080 directly to the internet (do not port-forward).** [Security](https://ihtisham1211.github.io/native-tv/administration/security/) covers the token, closing the port to the network, and MQTT. Vulnerabilities are reported as set out in [SECURITY.md](SECURITY.md).
+The dashboard has **no authentication by default**, for frictionless control from any phone or browser on a trusted local network. A password can be set in the Server tab. **Never expose port 8080 directly to the internet (do not port-forward).** [Security](https://ihtisham1211.github.io/native-tv/administration/security/) covers the token, closing the port to the network, and MQTT. Vulnerabilities are reported as set out in [SECURITY.md](SECURITY.md).
 
 ## FAQ
 

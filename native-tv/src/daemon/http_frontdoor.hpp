@@ -8,6 +8,7 @@
 #include "daemon/http_proxy.hpp"
 #include "daemon/http_static_assets.hpp"
 #include "service/admin_pin.hpp"
+#include "service/dashboard_password.hpp"
 #include "service/app_catalog.hpp"
 #include "service/app_package_inspector.hpp"
 #include "service/app_package_fetcher.hpp"
@@ -252,6 +253,16 @@ class HttpFrontDoor {
     void handleAdminLock(HttpExchange &exchange) const;
     void handleAdminPin(HttpExchange &exchange) const;
     void setupAdminPin(HttpExchange &exchange, const Json &payload) const;
+    // The dashboard's password (service/dashboard_password.hpp) and its routes.
+    bool browserSignedIn(const HttpRequest &request) const;
+    void answerSignedOut(HttpExchange &exchange) const;
+    void sendPasswordResult(HttpExchange &exchange, service::DashboardPassword::Result result,
+                            const std::string &cookie) const;
+    void sendPasswordStatus(HttpExchange &exchange) const;
+    void handlePasswordLogin(HttpExchange &exchange) const;
+    void handlePasswordLogout(HttpExchange &exchange) const;
+    void handlePasswordChange(HttpExchange &exchange) const;
+    void setupPasswordOff(HttpExchange &exchange, const Json &payload) const;
     std::string activeHandoffUrl() const;
     std::string collectCpuMetrics() const;
     Json withStatsWindows(const Json &system, const std::string &reader) const;
@@ -454,6 +465,7 @@ class HttpFrontDoor {
     service::AppPackageDownload appPackageFetcher_;
     std::string dataRoot_;
     mutable service::AdminPin adminPin_;
+    mutable service::DashboardPassword dashboardPassword_;
     mutable service::HomeContent homeContent_;
     mutable service::HomeDiscover homeDiscover_;
     mutable service::HomeImageProxy homeImageProxy_;
