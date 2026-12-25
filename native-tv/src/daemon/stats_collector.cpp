@@ -611,6 +611,49 @@ bool StatsCollector::media(Json &out) {
     return fromMediaService();
 }
 
+// How many times a second the panel refreshes now, whatever is on it, since the last reading: the
+// `osd_irq` count of /proc/interrupts, which upstream Glasshouse (#2692) checked on a C2 and a B8. It is
+// not `hardware.refresh_rate`, the most the panel can do. Null where it is not known.
+Json StatsCollector::screenRefreshRate() {
+    std::ifstream file(rooted(deps_.systemRoot, "/proc/interrupts").c_str());
+    double count = -1;
+    for (std::string line; std::getline(file, line);) {
+        std::istringstream words(line);
+        std::string word;
+        words >> word; // the interrupt's number
+        double total = 0;
+        bool counting = true, found = false;
+        while (words >> word) {
+            counting = counting && word.find_first_not_of("0123456789") == std::string::npos;
+            if (counting) total += std::atof(word.c_str());
+            found = found || word == "osd_irq";
+        }
+        if (found) {
+            count = total;
+            break;
+        }
+    }
+    const long long now = deps_.nowMs(), gone = now - refreshAt_;
+    if (count < 0) return Json();
+    if (refreshCount_ < 0 || count < refreshCount_ || gone < 0 || gone > 15000) {
+        refreshRate_ = Json();
+    } else if (gone >= 800) {
+        double hertz = std::round((count - refreshCount_) * 1000 / static_cast<double>(gone));
+        // The time a reading was taken puts it a count or two out.
+        for (double usual : {24, 25, 30, 48, 50, 60, 72, 96, 100, 120, 144, 165})
+            if (std::fabs(hertz - usual) <= std::max(1.0, usual * 0.015)) {
+                hertz = usual;
+                break;
+            }
+        refreshRate_ = hertz > 0 ? Json::numeric(hertz) : Json();
+    } else {
+        return refreshRate_;
+    }
+    refreshCount_ = count;
+    refreshAt_ = now;
+    return refreshRate_;
+}
+
 bool StatsCollector::probeLightSensor(Json &out) {
     const long long now = deps_.nowMs();
     if (!hasLightSensor_ && lightSensorFailures_ >= 3 && now - lastLightSensorProbe_ < 600000) {
@@ -1132,6 +1175,10 @@ Json StatsCollector::collect(const Json &system) {
     const bool screenOff = screenSaver || (powerState.isObject() &&
         ((powerState["screenOn"].isBoolean() && !powerState["screenOn"].boolean()) ||
          lowerText(powerState["raw"].string()) == "off"));
+    // The count goes on while the panel is dark. A screen saver is lit, unlike what `screenOff` says.
+    const bool lit = powerState.isObject() && lowerText(powerState["raw"].string()) != "off" &&
+        !(powerState["screenOn"].isBoolean() && !powerState["screenOn"].boolean());
+    out.set("screenRefreshHz", lit ? screenRefreshRate() : Json());
     bool inputShown = false;
     if (app.isObject() && service::javascriptTruthy(app["appId"])) {
         const std::string appId = service::javascriptString(app["appId"]);

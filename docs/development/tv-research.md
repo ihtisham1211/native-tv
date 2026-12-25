@@ -693,7 +693,9 @@ app in front. Remote Keys puts its own filter first.
   207, pause 119, stop 128, rewind 168, fast forward 208, volume up 115, volume
   down 114 and mute 113 acted as the remote's keys. A play/pause toggle that
   first asked `com.webos.service.acb/getForegroundAppInfo` (then
-  `com.webos.media`'s) and sent pause or play did nothing.
+  `com.webos.media`'s) and sent pause or play did nothing. Upstream
+  Glasshouse's later toggle (#2072) keeps a subscription to `com.webos.media/getForegroundAppInfo`
+  open instead of asking on the press; it names no TV it was tried on.
 - **A rebuild re-runs LG's `init()`s.** In Game mode each write of the key
   opened the Game Dashboard (`NL_GAMEDASHBOARD_ENTERED`,
   `"entered_by":"HotKey"` in `/var/log/messages`) on the C2. Launching an app
@@ -2154,3 +2156,17 @@ repeated them on a TV.
 - **The panel service can answer empty just after start** (its #1901).
   `getOledCellInfo` and `getOledTconInfo` then have no cell or a placeholder, so
   they are asked again.
+
+## The panel's refresh rate (webOS 9.2.2, C2; webOS 4.4.3, B8)
+
+From upstream Glasshouse (its #2686 and #2692, MIT, Rory Gallagher); not read by Native Tv on a TV.
+
+- **`osd_irq` in `/proc/interrupts` counts the panel's refreshes**, so two reads give the rate. A 50 Hz
+  channel gave 100 a second on both, radio and menus 120. Not read with a 24 fps film or with VRR on.
+- **The rate of the last video stays**, through standby too. After a 50 Hz channel the menu layer is
+  drawn 50 times a second, not 60, and a page that makes 60 loses one frame in five. The TV app's own
+  frames would be held to 50 then as well.
+- **A muted 60 fps clip moves the TV back to 60 frames**, and it stays there after the clip. On the B8
+  the clip takes the player from what is playing.
+- **The C2 draws menus at 60 because its driver lets every second refresh through.** Glasshouse has an
+  experimental 120 that writes to the running kernel's memory. Not taken: a wrong write can stop the TV.

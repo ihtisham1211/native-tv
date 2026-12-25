@@ -1168,6 +1168,7 @@
 "srv.remoteKeys.mute": {"text": "Muto", "from": "Mute"},
 "srv.remoteKeys.pause": {"text": "Pausa", "from": "Pause"},
 "srv.remoteKeys.play": {"text": "Play", "from": "Play"},
+"srv.remoteKeys.playPause": {"text": "Play / Pausa", "from": "Play / Pause"},
 "srv.remoteKeys.powerOff": {"text": "Spegni", "from": "Power off"},
 "srv.remoteKeys.rewind": {"text": "Indietro veloce", "from": "Rewind"},
 "srv.remoteKeys.screenOff": {"text": "Spegni schermo", "from": "Screen off"},

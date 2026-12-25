@@ -12,6 +12,9 @@ var nativeTvStartAnswered = false;
 var nativeTvSplash = false;
 var nativeTvSplashDone = false;
 var nativeTvMediaCodes = {"ok":28,"play":207,"pause":119,"stop":128,"rewind":168,"fastForward":208,"volumeUp":115,"volumeDown":114,"mute":113};
+// What the player in front is doing, for a Play / Pause key; followed only once a key is set to one.
+var nativeTvPlayState = "";
+var nativeTvPlayStateWatched = false;
 var nativeTvMediaRepeats = {"volumeUp":true,"volumeDown":true};
 
 // Key code by name; a name this firmware lacks is left out.
@@ -58,6 +61,9 @@ function nativeTvKeysChanged(payload) {
         // Home, only while Native Tv Home sets it.
         if (typeof value.home === "string" && value.home) ids[Qt.Key_Super_L] = value.home;
         nativeTvKeyIds = ids;
+        for (var code in ids) {
+            if (ids.hasOwnProperty(code) && ids[code] === "media:playPause") nativeTvWatchPlayState();
+        }
         nativeTvStarting = typeof value.starting === "string" ? value.starting : "";
         nativeTvSplash = value.splash === true;
         if (!nativeTvEarlyDone) {
@@ -147,8 +153,54 @@ function nativeTvSendKey(code) {
     lunaCall.send("com.webos.service.networkinput", "/test/sendKeyCode", JSON.stringify({ "keyCode": code }), function () {});
 }
 
+// The player in front and its state; none on an HDMI input or a menu. A subscription that ends, as
+// when the service restarts, forgets the state, so a player last seen playing is not paused for ever.
+function nativeTvPlayStateChanged(payload) {
+    try {
+        var r = typeof payload === "string" ? JSON.parse(payload) : payload;
+        if (!r || r.returnValue === false || r.subscribed === false) {
+            nativeTvPlayState = "";
+            nativeTvPlayStateWatched = false;
+            return;
+        }
+        var info = r.foregroundAppInfo && r.foregroundAppInfo[0];
+        nativeTvPlayState = info && info.playState ? String(info.playState) : "";
+    } catch (e) {}
+}
+
+function nativeTvWatchPlayState() {
+    if (nativeTvPlayStateWatched) return;
+    nativeTvPlayStateWatched = true;
+    try {
+        lunaCall.subscribe("com.webos.media", "/getForegroundAppInfo",
+            JSON.stringify({ "subscribe": true }), nativeTvPlayStateChanged, true);
+    } catch (e) {
+        nativeTvPlayStateWatched = false;
+        console.warn("nativetv keyfilter: " + e + "; play state not followed");
+    }
+}
+
+function nativeTvHdmiInFront() {
+    try {
+        for (var i = 1; i <= 4; i++) {
+            if (global.isForegroundApp("com.webos.app.hdmi" + i) === true) return true;
+        }
+    } catch (e) {}
+    return false;
+}
+
+// Play / Pause is pause while the player in front plays and play in any other state. With no player
+// it is OK on an HDMI input, which HDMI-CEC carries to the device (an Apple TV toggles on it), and
+// play elsewhere, so that it never presses what a menu has in focus. From upstream Glasshouse #2072.
+function nativeTvPlayPause() {
+    nativeTvWatchPlayState(); // again, where it ended
+    if (nativeTvPlayState === "playing") return "pause";
+    return !nativeTvPlayState && nativeTvHdmiInFront() ? "ok" : "play";
+}
+
 // Sends the media key a key is set to, by its name after "media:".
 function nativeTvMedia(name) {
+    if (name === "playPause") name = nativeTvPlayPause();
     if (nativeTvMediaCodes.hasOwnProperty(name)) nativeTvSendKey(nativeTvMediaCodes[name]);
 }
 

@@ -721,6 +721,11 @@ the same codes as the dashboard's media buttons (OK 28, play 207, pause 119, sto
 rewind 168, fast forward 208, volume up 115, volume down 114, mute 113;
 volume repeats while the key is held). Those keys go through the chain again, and the
 filter names none of them, so they reach LG's filters and the app in front.
+`media:playPause` has no code of its own. It sends pause while the player in front is `playing` and
+play in any other state, from a `com.webos.media/getForegroundAppInfo` subscription the filter opens
+only once a key is set to it. With no player it sends OK on an HDMI input (`global.isForegroundApp`),
+which HDMI-CEC carries to the device, and play elsewhere, so it never presses what a menu has in
+focus. A subscription that ends forgets the state, and the next press opens it again.
 A key set to an action holds `action:` and its name (`action:screenOff`, `action:powerOff`) and its
 press calls `com.webos.service.tvpower` `/power/turnOffScreen` or `/power/powerOff` with `{}`, the
 two calls the daemon makes itself for the same actions. Screen off and Power off are offered only
