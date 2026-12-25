@@ -583,7 +583,7 @@ void options(Rows &rows, const Json &data, const Json &caps) {
                            "network connection responsive while off. LG calls this Mobile TV On."));
     }
     if (data.has("sleepTimer") || timers["on"].valid() || timers["off"].valid() ||
-        data["idlePowerOff"].valid()) {
+        data["idlePowerOff"].valid() || anyLg(lg, "timers")) {
         page(rows, say::msg("adv.timers", "Timers"));
         head(rows, say::msg("adv.timers", "Timers"));
         if (data.has("sleepTimer")) {
@@ -661,6 +661,7 @@ void options(Rows &rows, const Json &data, const Json &caps) {
                         "The time and days are set from Native Tv in a browser, under Advanced."),
                 "", enabled ? 1 : 0);
         }
+        lgRows(rows, lg, true, "timers");
     }
     if (anyLg(lg, "sound")) {
         page(rows, say::msg("tv.settings.page.sound", "Sound and HDMI"));

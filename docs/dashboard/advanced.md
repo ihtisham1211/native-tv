@@ -61,6 +61,21 @@ LG's On Timer and Off Timer switch the TV on or off at a scheduled time, once or
 
 A TV switched on by the On Timer shuts back off after two hours without a button press, provided LG's automatic shutoff setting is enabled. On webOS 6 and later, an On Timer set to Live TV with no channel tuned turns the TV on to Home instead when triggered here.
 
+### Auto power off
+
+LG switches the TV off after a number of hours without the remote being used, even in the middle of a film. **Auto power off**, in **Advanced &rarr; Timers** and under **Timers** in the TV app's **System** section, sets how long: 2, 4, 6 or 8 hours, or **Off** so that it never does.
+
+![The Timers card: the On Timer and Off Timer, each with a time, a switch and days, and Auto power off with its list of hours](../screenshots/auto-power-off.png)
+
+*The Timers card, on the emulator.*
+
+* The TV shows a message five minutes before and an alert one minute before.
+* LG counts 4 hours as 3 hours 45 minutes. The other choices run in full.
+* It is LG's own setting, so it stays as set if Native Tv is removed. Only the hours the TV says it offers are listed, and a TV that has no such setting, or does not describe it, has no row.
+* It is separate from [Switch off when idle](#switch-off-when-idle), which is Native Tv's own. With both on, whichever comes first switches the TV off.
+
+This comes from Glasshouse, which measured it on a C2 (webOS 9.2.2) and a B8 (webOS 4.4.3). It has not been tried on a TV with Native Tv.
+
 ## Switch off when idle
 
 **Advanced &rarr; Switch off when idle** switches the TV off after it has sat idle for the time chosen: 15 minutes, 30 minutes, then every hour from 1 to 8 hours, or off (the default). The same row is on the TV app's **System** section, under **Timers**.

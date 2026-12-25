@@ -11649,7 +11649,7 @@ bool HttpFrontDoor::createBackup(Json &backup, const Json *settingsContext) cons
     }
 
     const std::vector<std::string> sections = {
-        "promotions", "sound", "devices", "hdmi", "display"
+        "promotions", "sound", "devices", "hdmi", "display", "timers"
     };
     const Json data = collectLgSettingsData(sections);
     const Json lg = service::lgSettingsResponse(
@@ -13072,6 +13072,13 @@ void HttpFrontDoor::setControl(HttpExchange &exchange, bool fromMqtt) const {
                     !description.response["results"][0]["ui"]["active"].boolean()) {
                     sendControlFailure(say::msg("lgs.inactive",
                         "Not available with the TV’s current input or sound output."));
+                    return;
+                }
+                if (lgSetting.describedOnly &&
+                    (!described || !service::lgSettingOffered(
+                        lgSetting, description.response["results"][0]))) {
+                    sendControlFailure(say::msg("srv.lgsettings.badValue",
+                        "That value is not one this setting takes"));
                     return;
                 }
             }
@@ -15658,7 +15665,7 @@ void HttpFrontDoor::restoreNativeBackupLg(HttpExchange &exchange) const {
     }
 
     const std::vector<std::string> sections = {
-        "promotions", "sound", "devices", "hdmi", "display"
+        "promotions", "sound", "devices", "hdmi", "display", "timers"
     };
     const Json data = collectLgSettingsData(sections);
     const Json current = service::lgSettingsResponse(
@@ -18962,9 +18969,9 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
                 stats = copy;
             }
             if (withSettings && stats["ok"].boolean()) {
-                const Json settingsData = collectLgSettingsData({"sound", "hdmi", "devices"});
+                const Json settingsData = collectLgSettingsData({"sound", "hdmi", "devices", "timers"});
                 const Json settingsResponse = service::lgSettingsResponse(
-                    {"sound", "hdmi", "devices"}, settingsData["settings"], settingsData["descriptions"],
+                    {"sound", "hdmi", "devices", "timers"}, settingsData["settings"], settingsData["descriptions"],
                     settingsData["dimensions"], lgSettingsInputNames());
                 Json copy = Json::object();
                 for (const std::string &key : stats.keys()) copy.set(key, stats[key]);

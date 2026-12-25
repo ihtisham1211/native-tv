@@ -522,7 +522,8 @@ dialog[open]::backdrop { opacity: 1; }
 button.pill.busy:disabled { opacity: 1; }
 button.pill.busy[style*="--p"] { background: linear-gradient(90deg, var(--c-primary-container) var(--p), var(--c-surface-container-highest) var(--p)); box-shadow: none; color: var(--c-on-surface); }
 button.pill.busy[style*="--p"]::before { display: none; }
-#adv-lgs-devices { display: contents; }
+#adv-lgs-devices, #adv-lgs-timers { display: contents; }
+#adv-lgs-timers > .prot-row:first-child { border-top: 1px solid color-mix(in srgb, var(--c-outline-variant) 55%, transparent); }
 #advpane { grid-auto-flow: row dense; }
 input[type=file] { color: var(--c-on-surface-variant); font: var(--type-body-m); }
 input[type=file]::file-selector-button { margin-right: 12px; padding: 0 20px; height: 40px; border: 0; border-radius: var(--shape-full); background: var(--c-secondary-container); color: var(--c-on-secondary-container); font: var(--type-label-l); cursor: pointer; }

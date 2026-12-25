@@ -11052,6 +11052,7 @@ class DaemonRuntimeTests(unittest.TestCase):
                 "host": "127.0.0.1", "port": publicPort, "token": token, "allowControl": True}))
             details = root / "luna-details"
             stored = root / "stored.json"
+            described = root / "described.json"
             noHome = root / "no-home-app"
             environment = os.environ.copy()
             environment["TVWEB_LUNA_SEND"] = str(fakeLuna)
@@ -11060,6 +11061,7 @@ class DaemonRuntimeTests(unittest.TestCase):
             environment["NATIVETV_FAKE_LUNA_MODE"] = "quick-access"
             environment["NATIVETV_FAKE_LUNA_DETAILS"] = str(details)
             environment["NATIVETV_FAKE_TIME_SETTINGS_FILE"] = str(stored)
+            environment["NATIVETV_FAKE_TIME_DESCRIPTIONS_FILE"] = str(described)
             environment["NATIVETV_FAKE_NO_HOME_APP"] = str(noHome)
             process = subprocess.Popen(
                 [str(binary), "--config", str(config), "--heartbeat", str(root / "tvweb.beat"),
@@ -11140,6 +11142,35 @@ class DaemonRuntimeTests(unittest.TestCase):
                     result, writes = timer(bad, c2)
                     self.assertFalse(result["ok"], json.dumps(bad))
                     self.assertEqual(writes, [], "a refused timer writes nothing: " + json.dumps(bad))
+
+                # LG's Auto power off: written only as the TV describes it at that moment.
+                def autoPowerOff(value, description):
+                    if description is None:
+                        described.unlink()
+                    else:
+                        described.write_text(json.dumps([description]))
+                    before = len(details.read_text().splitlines())
+                    status, body = request("/api/control", "POST", {
+                        "action": "lgSetting", "value": {"id": "autoPowerOff", "value": value}})
+                    self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+                    calls = [json.loads(line) for line in details.read_text().splitlines()][before:]
+                    return json.loads(body)["ok"], [
+                        call["payload"] for call in calls
+                        if call["uri"] == "com.webos.service.settings/setSystemSettings"]
+
+                hours = {"key": "automaticStandBy", "ui": {"visible": True, "active": True},
+                         "values": {"arrayExt": [{"value": v} for v in ("0", "4")]}}
+                stored.write_text(json.dumps(dict(c2, automaticStandBy="4")))
+                self.assertEqual(autoPowerOff("0", hours), (True, [
+                    {"category": "time", "settings": {"automaticStandBy": "0"}}]))
+                status, body = request("/api/lgsettings?section=timers")
+                self.assertEqual([(row["id"], row["value"], [c["value"] for c in row["choices"]])
+                                  for row in json.loads(body)["rows"]],
+                                 [("autoPowerOff", "4", ["0", "4"])])
+                self.assertEqual(autoPowerOff("2", hours), (False, []), "hours the TV does not offer")
+                self.assertEqual(autoPowerOff("0", dict(hours, ui={"visible": False})), (False, []),
+                                 "a setting the TV hides")
+                self.assertEqual(autoPowerOff("0", None), (False, []), "a TV that does not describe it")
             finally:
                 if process.poll() is None:
                     process.send_signal(signal.SIGTERM)

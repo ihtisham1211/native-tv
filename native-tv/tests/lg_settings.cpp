@@ -157,6 +157,52 @@ int main() {
         assert(row(port, "deepColorHDMI1")["port"].number() == 1);
     }
 
+    // LG's auto power off: the hours the TV describes, and no row where the TV
+    // has no such setting, does not show it or does not describe it.
+    {
+        const auto described = [](const std::string &ui, const std::string &values) {
+            return R"({"key":"automaticStandBy","ui":)" + ui + R"(,"values":)" + values + "}";
+        };
+        const auto rows = [](const std::string &settings, const std::string &description) {
+            return response({"timers"}, (R"({"time":)" + settings + "}").c_str(),
+                            (R"({"time":[)" + description + "]}").c_str());
+        };
+        const auto values = [](const Json &r) {
+            std::vector<std::string> list;
+            for (const Json &choice : row(r, "autoPowerOff")["choices"].items())
+                list.push_back(choice["value"].string());
+            return list;
+        };
+        const std::string shown = R"({"visible":true,"active":true})", on8 = R"({"automaticStandBy":"8"})";
+        const std::string all = R"({"arrayExt":[{"value":"0"},{"value":"2"},{"value":"4"},{"value":"6"},{"value":"8"}]})";
+        const std::string few = R"({"arrayExt":[{"value":"0"},{"value":"4"},{"value":"6","visible":false},{"value":"2","active":false}]})";
+
+        const Json r = rows(on8, described(shown, all));
+        assert(row(r, "autoPowerOff")["value"].string() == "8");
+        assert((values(r) == std::vector<std::string>{"0", "2", "4", "6", "8"}));
+        const Json less = rows(on8, described(shown, few));
+        assert((values(less) == std::vector<std::string>{"0", "4", "8"}));  // its own, and the one it is on
+        assert(row(less, "autoPowerOff")["choices"].items()[2]["label"].string() == "8 hours");
+        assert((values(rows(on8, described(shown, R"({"array":["0","8"]})"))) ==
+                std::vector<std::string>{"0", "8"}));
+        assert(ids(rows(on8, described(R"({"visible":false})", all))).empty());
+        assert(ids(rows(on8, "")).empty());
+        assert(ids(rows(R"({"sleepTimer":"off"})", described(shown, all))).empty());
+
+        const LgSettingWrite off = lgSettingWrite(Json::parse(R"({"id":"autoPowerOff","value":"0"})"));
+        assert(off.valid && off.describedOnly && off.category == "time" && off.key == "automaticStandBy");
+        assert(off.storedValue.isString() && off.storedValue.string() == "0");
+        assert(!lgSettingWrite(Json::parse(R"({"id":"autoPowerOff","value":"3"})")).valid);
+        assert(!lgSettingWrite(Json::parse(R"({"id":"autoPowerOff","value":4})")).valid);  // LG stores text
+        const LgSettingWrite two = lgSettingWrite(Json::parse(R"({"id":"autoPowerOff","value":"2"})"));
+        assert(lgSettingOffered(two, Json::parse(described(shown, all))));
+        assert(!lgSettingOffered(two, Json::parse(described(shown, few))));
+        assert(!lgSettingOffered(two, Json::parse(described(R"({"visible":false})", all))));
+        assert(!lgSettingOffered(two, Json::parse(R"({"key":"sleepTimer","values":{"arrayExt":[{"value":"2"}]}})")));
+        assert(!lgSettingOffered(two, Json()));
+        assert(!lgSettingWrite(Json::parse(R"({"id":"soundOutput","value":"tv_speaker"})")).describedOnly);
+    }
+
     // A greyed-out setting is not written although the TV would store it: the
     // write says which rows the caller must check against the description.
     {
