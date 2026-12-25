@@ -735,7 +735,7 @@
       "csrf": "JSON body guard and same-origin Origin/Host comparison when Origin is present",
       "bodyLimit": {"max": 8192, "unit": "JS string code units"},
       "owner": "native",
-      "notes": "Also requires allowControl. JavaScript-filter firmware uses the native compositor-map and filter-chain writer for every key, Alexa included (a filter key there, with no app block). webOS 11 uses native mapping_info, key-action and custom-button reconciliation; AI and Alexa service/block lifecycle actions keep the Node compatibility path. Unsupported firmware and standalone mode keep Node fallback."
+      "notes": "Also requires allowControl. `hold: true` sets what holding the key does instead of its press, on JavaScript-filter firmware only. JavaScript-filter firmware uses the native compositor-map and filter-chain writer for every key, Alexa included (a filter key there, with no app block). webOS 11 uses native mapping_info, key-action and custom-button reconciliation; AI and Alexa service/block lifecycle actions keep the Node compatibility path. Unsupported firmware and standalone mode keep Node fallback."
     },
     {
       "paths": ["/api/preload/toggle"],

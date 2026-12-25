@@ -778,6 +778,32 @@ on. OK is `media:ok`, KEY_ENTER (28), for a remote whose own OK is the scroll wh
 filter against stand-ins for the compositor's objects, which shows what the script does and not what
 the compositor allows. Only the JavaScript filter has actions: webOS 11's native key handling only
 launches apps, as it has no media controls either.
+
+What holding a key does is kept beside its press, in `holds` (`{ "guide": "com.webos.app.hdmi1" }`), with
+`holdCodes`, the Linux code of each such key that has one to send. Ported from Glasshouse (#2495, #2503, #2550).
+The filter does nothing as one of these keys goes down. Its `genericTimer` runs the hold after 600 ms; let
+go sooner, the press runs on the release. Screen off and Power off set to a hold run on its release, so the
+release does not reach a TV that has just gone dark. A key with no hold takes none of this path and acts as
+it goes down. An earlier filter ignores `holds`, and a value without them is what earlier releases wrote.
+
+A short press of a key LG still has is sent again with `networkinput/test/sendKeyCode`, and the filter lets that
+one press and release through (`nativeTvPassKey`, forgotten after 3 s if it never comes). The code is read from
+LG's key table, `/usr/share/X11/xkb/keycodes/lg`, by the key's Qt name, less the 8 xkb adds. The service refuses
+the streaming buttons' codes (Netflix is 1037), so a key above 511, or missing from the table, is offered a hold
+only once its press is set. A code the service refuses all the same costs that one press: the filter then leaves
+the key to LG, with no hold, until the keys are read again. Glasshouse has its server write those codes to the remote's input device instead;
+that would leave a short press of Netflix dead while the server is not running, so it is not done here.
+
+Where a hold cannot be timed or a press could not go back to LG, the key does what it does with no hold: every
+step is inside a `try`, and the handler still ends in `NextPolicy` on an error.
+
+A Magic Remote times some buttons itself and sends another key once for a button held: List
+(`Key_webOS_ProgramList`) for Guide, the Home Hub key (`Qt.Key_Video`) for Input. The filter does the button's hold for
+that key, at once, and leaves it to LG while the button has none. An MR21N sends List pressed and Guide held.
+While the pairing file names one, `swapped` is written beside a Guide hold and the filter takes the two the other way
+round. The daemon reads the pairing file when a key is set and at each start, so a remote paired later counts
+from the next start. The filter is not told which remote a key came from.
+
 LG's files are never written. configd has no way to
 delete a value, so **As LG has it** on every key leaves the filter in the
 chain, passing every key on, and `tvwebctl restore-keys` takes it out, deletes
@@ -794,7 +820,11 @@ sees them, so there is nothing to change.
 The compositor reloads only on a change of the key's value: configd says
 nothing to a subscriber when the same list is written again. When an update
 changes the filter file, the entry is taken out and put back, two writes, the
-only time the chain is written while a key is set.
+only time the chain is written while a key is set. The daemon does this at its
+start (the Home orchestrator's, whether Native Tv Home is on or off, once it has
+read the settings an earlier build may have left) and again whenever a key is
+set: it compares `native/remotekeys-filter.js`, which the update brought, with the
+installed copy.
 
 A file with a syntax error costs only its own entry: the loader catches the
 exception and logs it, and LG's filters still load. The filter's own console
