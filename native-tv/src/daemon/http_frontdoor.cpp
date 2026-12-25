@@ -8015,10 +8015,11 @@ bool HttpFrontDoor::updateHomeStartingNotice(const Json &home) const {
         ? loaded.value : Json::object();
     const Json keys = old["keys"].isObject() ? old["keys"] : Json::object();
     const std::string homeKey = old["home"].string();
-    const bool hadRemoteState = keys.size() != 0 || !homeKey.empty() ||
+    // size() counts arrays only.
+    const bool hadRemoteState = !keys.keys().empty() || !homeKey.empty() ||
         (old["starting"].isString() && !old["starting"].string().empty());
     const bool filterExists = access(filterPath.c_str(), F_OK) == 0;
-    const bool hasRemoteState = keys.size() != 0 || !homeKey.empty() ||
+    const bool hasRemoteState = !keys.keys().empty() || !homeKey.empty() ||
         !starting.empty();
 
     std::string fileError;
