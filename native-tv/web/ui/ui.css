@@ -497,6 +497,7 @@ dialog[open]::backdrop { opacity: 1; }
 
 /* ---------- Overview extras: sound, picture, apps, remote tools ---------- */
 #picmodes:empty { display: none; }
+#pic-profiles .btns { margin-top: 12px; }
 .app-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .app-grid button { position: relative; overflow: hidden; isolation: isolate; min-height: 36px; padding: 0 14px; border-radius: var(--shape-full); box-shadow: inset 0 0 0 1px var(--c-outline-variant); font: var(--type-label-l); letter-spacing: var(--track-label); color: var(--c-on-surface); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app-grid button.on { background: var(--c-primary-container); box-shadow: none; color: var(--c-on-primary-container); }

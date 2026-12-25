@@ -56,7 +56,7 @@ Native Tv grew out of [Glasshouse](https://github.com/rorygallagher2024/glasshou
 ## Features
 
 * **Control and automation**
-  * **[Control without the cloud](https://ihtisham1211.github.io/native-tv/dashboard/control/).** D-pad, typing into the TV's text fields, volume, playback keys, app launcher, picture presets, sound output routing, power and reboot, from any browser.
+  * **[Control without the cloud](https://ihtisham1211.github.io/native-tv/dashboard/control/).** D-pad, typing into the TV's text fields, volume, playback keys, app launcher, picture presets and saved picture profiles, sound output routing, power and reboot, from any browser.
   * **[Remote button remapping](https://ihtisham1211.github.io/native-tv/dashboard/apps/#remote-keys).** Point Netflix, Prime Video, Guide, the colour keys and other shortcut buttons at any app, an HDMI input or Live TV, give a button something else to do when held (webOS 4 to 10), or have a button only tell Home Assistant; it survives reboots.
   * **[Home Assistant and MQTT](https://ihtisham1211.github.io/native-tv/integrations/home-assistant/).** The TV appears as one device through MQTT Discovery, with controls, telemetry and [remote button events](https://ihtisham1211.github.io/native-tv/integrations/home-assistant-remote-buttons/). The topics work for any MQTT client.
 * **Privacy and cleanup**

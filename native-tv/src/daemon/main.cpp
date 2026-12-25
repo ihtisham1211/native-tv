@@ -718,6 +718,7 @@ void publishMqttShadowDiscoveryIfReady(
     signature.set("capabilities", runtime->options.capabilities);
     signature.set("installedApps", runtime->options.installedApps);
     signature.set("pictureModes", runtime->options.pictureModes);
+    signature.set("pictureProfiles", runtime->options.pictureProfiles);
     signature.set("soundOutputs", runtime->options.soundOutputs);
     signature.set("lgSettings", runtime->options.lgSettings);
     signature.set("allowPower", Json::flag(runtime->options.allowPower));
@@ -1452,6 +1453,7 @@ int main(int argc, char **argv) {
                     loaded.config.document, systemRoot);
                 discoveryOptions.installedApps = Json::array();
                 discoveryOptions.pictureModes = Json::array();
+                discoveryOptions.pictureProfiles = Json::array();
                 const Json configuredDevice = loaded.config.document["device"];
                 discoveryOptions.device = Json::object();
                 for (const char *key : {"name", "model", "manufacturer", "sw_version"}) {
@@ -1567,6 +1569,9 @@ int main(int argc, char **argv) {
                                 mqttShadowDiscovery->options.soundOutputs = inputs["soundOutputs"];
                             mqttShadowDiscovery->collectorInputs = true;
                         }
+                        if (frontDoor)
+                            mqttShadowDiscovery->options.pictureProfiles =
+                                frontDoor->pictureProfileNames();
                         // The PicCap switch exists once the app answers.
                         mqttShadowDiscovery->options.piccap = piccapPresent->load();
                         mqttShadowDiscovery->options.capabilities =

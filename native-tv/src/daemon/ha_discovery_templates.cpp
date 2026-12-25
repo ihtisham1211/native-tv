@@ -2397,6 +2397,37 @@ const Json &templates() {
   },
   {
     "type": "select",
+    "id": "picture_profile",
+    "conf": {
+      "name": "Picture Profile",
+      "command_topic": "tv/command/picture_profile",
+      "state_topic": "tv/telemetry",
+      "icon": "mdi:palette-outline",
+      "options": [
+        "Day",
+        "Night"
+      ],
+      "command_template": "{{ {\"Day\":\"p1\",\"Night\":\"p2\"}.get(value, value) }}",
+      "value_template": "{{ {\"p1\":\"Day\",\"p2\":\"Night\"}.get(value_json.get('picture_profile'), \"None\") }}",
+      "unique_id": "lg_tv_picture_profile",
+      "default_entity_id": "select.lg_tv_picture_profile",
+      "device": {
+        "identifiers": [
+          "lg_tv"
+        ],
+        "name": "LG webOS TV",
+        "model": "webOS TV",
+        "manufacturer": "LG",
+        "sw_version": "webOS (tvweb)"
+      },
+      "availability_topic": "tv/status",
+      "availability_template": "{{ 'online' if value in ['online', 'off'] else 'offline' }}",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  },
+  {
+    "type": "select",
     "id": "tv_theme",
     "conf": {
       "name": "TV Theme",

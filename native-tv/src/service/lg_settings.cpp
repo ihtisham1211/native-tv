@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <vector>
 
 namespace nativetv {
@@ -585,7 +586,82 @@ Json gameRows(const Json &settingsByCategory, const Json &descriptionsByCategory
     }
     return rows;
 }
+// What LG keeps for each picture mode, as its Picture menu offers it (from Glasshouse's
+// lib/lgsettings.js). Left out: the mode; Video Range, which follows the source; Filmmaker
+// Mode's auto start, which is not one of a mode's settings; the aspect ratio, Just Scan and
+// TruMotion's own mode, kept for each app; and the levels the white balance points stand for.
+const LgPictureModeSetting kPictureModeSettings[] = {
+    {"backlight", "srv.lgs.backlight", "Panel brightness", true},
+    {"contrast", "srv.lgs.contrast", "Contrast", true},
+    {"brightness", "srv.lgs.brightness", "Black level", true},
+    {"peakBrightness", "srv.lgs.peakBrightness", "Peak brightness", true},
+    {"dynamicContrast", "srv.lgs.dynamicContrast", "Auto dynamic contrast", true},
+    {"expressionEnhancer", "srv.lgs.expressionEnhancer", "Expression enhancer", true},
+    {"localDimming", "srv.lgs.localDimming", "Local dimming", true},
+    {"gamma", "srv.lgs.gamma", "Gamma", true},
+    {"hdrDynamicToneMapping", "srv.lgs.hdrDynamicToneMapping", "Dynamic tone mapping", true},
+    {"energySaving", "srv.lgs.energySaving", "Energy saving step", false},
+    {"color", "srv.lgs.color", "Colour depth", true},
+    {"tint", "srv.lgs.tint", "Tint", true},
+    {"colorTemperature", "srv.lgs.colorTemperature", "Colour temperature", true},
+    {"whiteBalanceColorTemperature", "srv.lgs.colorTemperature", "Colour temperature", true},
+    {"colorGamut", "srv.lgs.colorGamut", "Colour gamut", true},
+    {"dynamicColor", "srv.lgs.dynamicColor", "Dynamic colour", true},
+    {"eyeComfortMode", "srv.lgs.eyeComfortMode", "Reduce blue light", false},
+    {"skinColor", "srv.lgs.skinColor", "Skin colour", true},
+    {"skyColor", "srv.lgs.skyColor", "Sky colour", true},
+    {"grassColor", "srv.lgs.grassColor", "Grass colour", true},
+    {"whiteBalanceRedGain", "srv.lgs.wbRedGain", "Red gain", true},
+    {"whiteBalanceRedOffset", "srv.lgs.wbRedOffset", "Red offset", true},
+    {"whiteBalanceGreenGain", "srv.lgs.wbGreenGain", "Green gain", true},
+    {"whiteBalanceGreenOffset", "srv.lgs.wbGreenOffset", "Green offset", true},
+    {"whiteBalanceBlueGain", "srv.lgs.wbBlueGain", "Blue gain", true},
+    {"whiteBalanceBlueOffset", "srv.lgs.wbBlueOffset", "Blue offset", true},
+    {"whiteBalanceMethod", "srv.savedPic.wbMethod", "White balance method", true},
+    {"whiteBalanceRed", "srv.savedPic.wbPoints", "White balance points", true},
+    {"whiteBalanceGreen", "srv.savedPic.wbPoints", "White balance points", true},
+    {"whiteBalanceBlue", "srv.savedPic.wbPoints", "White balance points", true},
+    {"adjustingLuminance", "srv.savedPic.wbPoints", "White balance points", true},
+    {"whiteBalanceRed10pt", "srv.savedPic.wbPoints", "White balance points", true},
+    {"whiteBalanceGreen10pt", "srv.savedPic.wbPoints", "White balance points", true},
+    {"whiteBalanceBlue10pt", "srv.savedPic.wbPoints", "White balance points", true},
+    {"adjustingLuminance10pt", "srv.savedPic.wbPoints", "White balance points", true},
+    {"colorManagementSaturationRed", "srv.lgs.cms.redSaturation", "Red saturation", true},
+    {"colorManagementHueRed", "srv.lgs.cms.redHue", "Red hue", true},
+    {"colorManagementLuminanceRed", "srv.lgs.cms.redLuminance", "Red luminance", true},
+    {"colorManagementSaturationGreen", "srv.lgs.cms.greenSaturation", "Green saturation", true},
+    {"colorManagementHueGreen", "srv.lgs.cms.greenHue", "Green hue", true},
+    {"colorManagementLuminanceGreen", "srv.lgs.cms.greenLuminance", "Green luminance", true},
+    {"colorManagementSaturationBlue", "srv.lgs.cms.blueSaturation", "Blue saturation", true},
+    {"colorManagementHueBlue", "srv.lgs.cms.blueHue", "Blue hue", true},
+    {"colorManagementLuminanceBlue", "srv.lgs.cms.blueLuminance", "Blue luminance", true},
+    {"colorManagementSaturationCyan", "srv.lgs.cms.cyanSaturation", "Cyan saturation", true},
+    {"colorManagementHueCyan", "srv.lgs.cms.cyanHue", "Cyan hue", true},
+    {"colorManagementLuminanceCyan", "srv.lgs.cms.cyanLuminance", "Cyan luminance", true},
+    {"colorManagementSaturationMagenta", "srv.lgs.cms.magentaSaturation", "Magenta saturation", true},
+    {"colorManagementHueMagenta", "srv.lgs.cms.magentaHue", "Magenta hue", true},
+    {"colorManagementLuminanceMagenta", "srv.lgs.cms.magentaLuminance", "Magenta luminance", true},
+    {"colorManagementSaturationYellow", "srv.lgs.cms.yellowSaturation", "Yellow saturation", true},
+    {"colorManagementHueYellow", "srv.lgs.cms.yellowHue", "Yellow hue", true},
+    {"colorManagementLuminanceYellow", "srv.lgs.cms.yellowLuminance", "Yellow luminance", true},
+    {"sharpness", "srv.lgs.sharpness", "Sharpness", true},
+    {"superResolution", "srv.lgs.superResolution", "Super resolution", true},
+    {"noiseReduction", "srv.lgs.noiseReduction", "Noise reduction", true},
+    {"mpegNoiseReduction", "srv.lgs.mpegNoiseReduction", "MPEG noise reduction", true},
+    {"smoothGradation", "srv.lgs.smoothGradation", "Smooth gradation", true},
+    {"edgeEnhancer", "srv.lgs.edgeEnhancer", "Edge enhancer", true},
+    {"dolbyPrecisionDetail", "srv.lgs.dolbyPrecisionDetail", "Precision Detail", true},
+    {"truMotionJudder", "srv.lgs.truMotionJudder", "De-judder", true},
+    {"truMotionBlur", "srv.lgs.truMotionBlur", "De-blur", true},
+    {"realCinema", "srv.lgs.realCinema", "Real Cinema", true},
+    {"motionProOLED", "srv.lgs.motionProOLED", "OLED Motion", true},
+    {"motionPro", "srv.lgs.motionPro", "Motion Pro", true},
+};
 } // namespace
+
+std::vector<LgPictureModeSetting> lgPictureModeSettings() {
+    return {std::begin(kPictureModeSettings), std::end(kPictureModeSettings)};
+}
 
 LgSettingWrite lgGameSettingWrite(const Json &value) {
     LgSettingWrite write;

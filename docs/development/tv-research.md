@@ -2134,7 +2134,7 @@ stats read still asks for keys that may be missing on their own.
 ## Findings from Glasshouse, December 2026
 
 [Glasshouse](https://github.com/rorygallagher2024/glasshouse) measured these on
-its contributors' TVs (its #1961, #1682, #1687, #1792 and #1676); Native Tv has not
+its contributors' TVs (its #1961, #1682, #1687, #1792, #1676 and #2460); Native Tv has not
 repeated them on a TV.
 
 - **The screen saver app's QML locale is always `en_US`.** On a C6 (webOS
@@ -2195,6 +2195,18 @@ repeated them on a TV.
 - **The panel service can answer empty just after start** (its #1901).
   `getOledCellInfo` and `getOledTconInfo` then have no cell or a placeholder, so
   they are asked again.
+- **The picture settings are kept per input, picture mode and dynamic range**, and
+  `getSystemSettings` for category `picture` names the three on screen in
+  `dimension` (`input`, `pictureMode`, `dynamicRange`). A write goes to those.
+- **LG's app marks a mode as adjusted** in `pictureSettingModified` when it writes
+  one of its settings, apart from the energy saving step (which has
+  `energySavingModified`) and reduced blue light. A number reads as text (`"85"`)
+  in a mode never adjusted and as a number after.
+- **One picture write can mix many settings**: 28 ms on a C2 and 56 ms on a B8. A
+  mode change reads back within 136 ms on the C2 and 41 ms on the B8.
+- **A B8 refuses a whole picture write for one value it does not take**
+  (`whiteBalanceMethod: "10"`) and names it in `errorKey`, so the rest are written
+  again without it (its #2460).
 
 ## The panel's refresh rate (webOS 9.2.2, C2; webOS 4.4.3, B8)
 

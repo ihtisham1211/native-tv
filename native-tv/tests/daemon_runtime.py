@@ -23,6 +23,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 import unittest
+from unittest import mock
 
 # The version the daemon is built with, so a release bump does not touch the tests.
 BUILT_VERSION = (Path(__file__).resolve().parents[1] / "VERSION").read_text().strip()
@@ -5183,7 +5184,7 @@ class DaemonRuntimeTests(unittest.TestCase):
                     "controls", "oled", "video", "system", "diagnostics"])
                 self.assertEqual(categories[0]["name"], "Controls & Media")
                 catalogue = mqtt["entityCatalogue"]
-                self.assertEqual(len(catalogue), 117)
+                self.assertEqual(len(catalogue), 118)
                 self.assertEqual(catalogue[0], {
                     "id": "display_panel", "type": "switch",
                     "name": "Display Panel", "cat": "controls"})
@@ -17802,6 +17803,72 @@ class DaemonRuntimeTests(unittest.TestCase):
             finally:
                 output = stop()
             self.assertEqual(process.returncode, 0, output)
+
+    def test_native_picture_profiles(self):
+        """Saved, listed, used, renamed, undone and deleted through the daemon's own routes;
+        the rules are in tests/picture_profiles.cpp."""
+        with tempfile.TemporaryDirectory(prefix="nativetv-picture-profiles-") as folder:
+            for allowed in (True, False):
+                root = Path(folder) / ("on" if allowed else "off")
+                root.mkdir()
+                tv = root / "picture.json"
+                mode = {"backlight": 80, "contrast": 85, "gamma": "medium", "sharpness": 10,
+                        "energySaving": "off"}
+                tv.write_text(json.dumps({"input": "hdmi1", "dynamicRange": "sdr", "mode": "cinema",
+                                          "modes": {"cinema": mode, "expert1": dict(mode)},
+                                          "inactive": ["gamma"]}))
+                with mock.patch.dict(os.environ, {"NATIVETV_FAKE_PICTURE_FILE": str(tv)}):
+                    process, request, _volumes, stop, _config = self._volume_ceiling_daemon(
+                        root, None, allow_control=allowed, mode="emulator")
+
+                def control(action, value=None):
+                    status, body = request("/api/control", "POST", {"action": action, "value": value})
+                    return status, json.loads(body)
+
+                def profiles():
+                    status, body = request("/api/picture-profiles")
+                    self.assertEqual(status, 200, body)
+                    return json.loads(body)
+
+                def change(**settings):
+                    now = json.loads(tv.read_text())
+                    now["modes"][now["mode"]].update(settings)
+                    tv.write_text(json.dumps(now))
+
+                kept = root / "data/picture-profiles.json"
+                try:
+                    self.assertEqual(profiles(), {"ok": True, "writable": allowed, "profiles": [],
+                                                  "undo": None})
+                    if not allowed:
+                        self.assertEqual(control("pictureSave", "Day")[1],
+                                         {"ok": False, "error": "controls disabled in config"})
+                        self.assertFalse(kept.exists())
+                        continue
+                    self.assertEqual(control("pictureSave", " Day "), (200, {"ok": True, "id": "p1"}))
+                    self.assertEqual(json.loads(kept.read_text())["profiles"][0]["settings"],
+                                     {key: value for key, value in mode.items() if key != "gamma"})
+                    self.assertFalse(control("pictureSave", "x" * 41)[1]["ok"])
+                    self.assertTrue(profiles()["profiles"][0]["on"])
+                    change(backlight=20)
+                    self.assertFalse(profiles()["profiles"][0]["on"])
+                    # Home Assistant's select sends the id through the same action.
+                    self.assertEqual(control("picture_profile", "p1"), (200, {"ok": True}))
+                    self.assertEqual(json.loads(tv.read_text())["modes"]["cinema"]["backlight"], 80)
+                    self.assertEqual(profiles()["undo"], {"called": "Day", "detail": "Cinema"})
+                    self.assertEqual(control("pictureUndo"), (200, {"ok": True}))
+                    self.assertEqual(json.loads(tv.read_text())["modes"]["cinema"]["backlight"], 20)
+                    self.assertTrue(control("pictureRename", {"id": "p1", "name": "Bright"})[1]["ok"])
+                    self.assertEqual(profiles()["profiles"][0]["called"], "Bright")
+                    before = tv.read_text()
+                    tv.write_text(before.replace('"sdr"', '"hdr"'))
+                    refused = control("pictureApply", "p1")[1]
+                    self.assertEqual(refused["error"], "This profile is for SDR, and HDR is on screen.")
+                    self.assertTrue(control("pictureForget", "p1")[1]["ok"])
+                    self.assertEqual(profiles()["profiles"], [])
+                    self.assertEqual(request("/api/picture-profiles", "POST", {})[0], 405)
+                finally:
+                    output = stop()
+                self.assertEqual(process.returncode, 0, output)
 
     def test_native_block_list_export_downloads_what_the_ad_blocker_blocks(self):
         with tempfile.TemporaryDirectory(prefix="nativetv-blocklist-export-") as folder:
