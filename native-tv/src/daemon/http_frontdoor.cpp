@@ -6,6 +6,7 @@
 #include "daemon/adblock_manager.hpp"
 #include "daemon/app_tile_manager.hpp"
 #include "daemon/backup_restore.hpp"
+#include "daemon/picture_profiles.hpp"
 #include "core/json.hpp"
 #include "core/themes.hpp"
 #include "daemon/child_process.hpp"
@@ -3257,6 +3258,63 @@ StatsCollector *HttpFrontDoor::statsCollector() const {
 
 Json HttpFrontDoor::mqttDiscoveryInputs() const { return statsCollector()->discoveryInputs(); }
 
+Json HttpFrontDoor::pictureProfileNames() const { return pictureProfiles()->names(); }
+
+PictureProfiles *HttpFrontDoor::pictureProfiles() const {
+    std::call_once(pictureProfilesOnce_, [this]() {
+        PictureProfilesDeps deps;
+        deps.settings = [this](const std::string &method, const Json &payload, Json &reply) {
+            const std::string uri = "com.webos.service.settings/" + method;
+            LunaReply answer;
+            const bool answered = method == "setSystemSettings"
+                ? waitForCommandPolicyLuna(luna_, commandPolicy_, controlPolicyContext(config_),
+                                           "control.picture-profile", uri, payload,
+                                           "system-settings", false, answer)
+                : waitForLuna(luna_, uri, payload, answer);
+            reply = answer.response;
+            return answered;
+        };
+        deps.pause = [](int milliseconds) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
+        };
+        pictureProfiles_.reset(new PictureProfiles(
+            dataFilePath(dataRoot_, "picture-profiles.json"), std::move(deps)));
+    });
+    return pictureProfiles_.get();
+}
+
+bool HttpFrontDoor::pictureProfileControl(const std::string &action, const Json &value,
+                                          Json &answer) const {
+    if (action != "pictureSave" && action != "pictureApply" && action != "pictureRename" &&
+        action != "pictureForget" && action != "pictureUndo" && action != "picture_profile")
+        return false;
+    {
+        std::lock_guard<std::mutex> settingsLock(systemSettingsControlMutex_);
+        PictureProfiles *const profiles = pictureProfiles();
+        answer = action == "pictureSave" ? profiles->save(value)
+            : action == "pictureRename" ? profiles->rename(value["id"].string(), value["name"])
+            : action == "pictureForget" ? profiles->remove(value.string())
+            : action == "pictureUndo" ? profiles->undo()
+            : profiles->use(value.string()); // pictureApply, and Home Assistant's select
+    }
+    invalidateLgSettingsCache();
+    if (logger_)
+        logger_->info("control: " + action +
+                      (answer["ok"].boolean() ? " applied" : ": " + answer["error"].string()));
+    return true;
+}
+
+void HttpFrontDoor::sendPictureProfiles(HttpExchange &exchange) const {
+    Json answer;
+    {
+        std::lock_guard<std::mutex> settingsLock(systemSettingsControlMutex_);
+        answer = pictureProfiles()->list();
+    }
+    answer.set("ok", Json::flag(true));
+    answer.set("writable", Json::flag(config_.allowControl));
+    sendMetricsJson(exchange, answer.dump());
+}
+
 Json HttpFrontDoor::composeMqttTelemetry(const Json &system, const Json &extra) const {
     const Json stats = statsCollector()->collect(withStatsWindows(system, "publish"));
     if (!stats["ok"].boolean()) return Json();
@@ -3341,6 +3399,10 @@ Json HttpFrontDoor::composeMqttTelemetry(const Json &system, const Json &extra) 
         options.lastAppId = mqttLastAppId_;
     }
     Json payload = mqttPublishPayload(stats, options);
+    if (pictureProfiles()->names().size()) {
+        std::lock_guard<std::mutex> settingsLock(systemSettingsControlMutex_);
+        payload.set("picture_profile", pictureProfiles()->current());
+    }
     payload.set("tv_theme", Json::text(tvThemeId(currentConfigDocument())));
     return payload;
 }
@@ -11888,6 +11950,11 @@ void HttpFrontDoor::setControl(HttpExchange &exchange, bool fromMqtt) const {
         sendMetricsJson(exchange, runTvApp(action == "tvAppInstall" ? "install" : "remove").dump());
         return;
     }
+    Json answer;
+    if (pictureProfileControl(action, payload["value"], answer)) {
+        sendMetricsJson(exchange, answer.dump());
+        return;
+    }
     const bool consentAction = action == "consent";
     const bool acrAction = action == "acr";
     const bool lgAdsAction = action == "lgAds";
@@ -19094,6 +19161,11 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
         sendGameSettings(exchange);
         return;
     }
+    if (request.uri == "/api/picture-profiles" &&
+        (request.method == "GET" || request.method == "HEAD")) {
+        sendPictureProfiles(exchange);
+        return;
+    }
     if (request.uri == "/api/lgsettings" &&
         (request.method == "GET" || request.method == "HEAD")) {
         sendLgSettings(exchange);
@@ -19240,7 +19312,7 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
     static const char *const kReadOnlyRoutes[] = {
         "/api/cpu", "/api/processes", "/api/hdmi", "/api/logs", "/api/stats",
         "/api/game", "/api/game/fps", "/api/lgsettings", "/api/oledcare",
-        "/api/servicemenu",
+        "/api/picture-profiles", "/api/servicemenu",
     };
     for (const char *route : kReadOnlyRoutes) {
         if (request.uri == route) {

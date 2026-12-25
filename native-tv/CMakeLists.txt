@@ -78,6 +78,7 @@ add_library(nativetv_daemon src/daemon/app_tile_manager.cpp
   src/daemon/screensaver_manager.cpp
   src/daemon/screensaver_control.cpp
   src/daemon/backup_restore.cpp
+  src/daemon/picture_profiles.cpp
   src/daemon/stats_collector.cpp
   src/daemon/retired_files.cpp
   src/daemon/launcher_sync.cpp
@@ -744,6 +745,10 @@ if(BUILD_TESTING)
   target_link_libraries(native-game-frame-rate-tests PRIVATE nativetv_daemon)
   target_compile_options(native-game-frame-rate-tests PRIVATE -Wall -Wextra -Werror -UNDEBUG)
   add_test(NAME native-game-frame-rate COMMAND native-game-frame-rate-tests)
+  add_executable(native-picture-profiles-tests tests/picture_profiles.cpp)
+  target_link_libraries(native-picture-profiles-tests PRIVATE nativetv_daemon)
+  target_compile_options(native-picture-profiles-tests PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME native-picture-profiles COMMAND native-picture-profiles-tests)
   add_executable(native-hostname-cache-tests tests/hostname_cache.cpp)
   target_link_libraries(native-hostname-cache-tests PRIVATE nativetv_daemon)
   target_compile_options(native-hostname-cache-tests PRIVATE -Wall -Wextra -Werror -UNDEBUG)

@@ -214,6 +214,18 @@ async function main() {
   };
   fs.writeFileSync(path.join(dataDir, 'home.json'), JSON.stringify(homeCfg, null, 2));
 
+  // The picture settings of a console on HDMI 1, kept between calls as a TV keeps them.
+  const pictureFile = path.join(root, 'picture.json');
+  const picture = { contrast: 85, brightness: 50, color: 50, sharpness: 10, energySaving: 'off', gamma: 'medium',
+    colorTemperature: 0, whiteBalanceRed: [0, 0, 0], pictureSettingModified: {} };
+  fs.writeFileSync(pictureFile, JSON.stringify({
+    input: 'hdmi1', dynamicRange: 'sdr', mode: 'expert1',
+    modes: {
+      cinema: { ...picture, backlight: 60 }, expert1: { ...picture, backlight: 80 },
+      expert2: { ...picture, backlight: 40 }, game: { ...picture, backlight: 90 }
+    }
+  }));
+
   console.log(`\n======================================================`);
   console.log(`  📺 Starting Native Tv TV Emulator`);
   console.log(`  TV Model: ${profile.name}`);
@@ -228,6 +240,7 @@ async function main() {
       TVWEB_NODE_FREE: '1',
       TVWEB_LUNA_SEND: fakeLuna,
       NATIVETV_FAKE_LUNA_MODE: 'emulator',
+      NATIVETV_FAKE_PICTURE_FILE: pictureFile,
       NATIVETV_FAKE_LUNA_APPS: JSON.stringify(APPS),
       TVWEB_DATA_DIR: dataDir,
       TVWEB_STATS_SYSTEM_JSON: path.join(root, 'native-system.json')

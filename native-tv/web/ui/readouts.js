@@ -612,6 +612,7 @@ async function tick() {
         : !ssOn ? ssStartRefused : '');
     }
 
+    picProfilesFollow(d);
     if (d.picture) {
       const pmLeased = getLease('pictureMode', d.picture.mode_raw);
       const curPm = pmLeased !== undefined ? pmLeased : d.picture.mode_raw;

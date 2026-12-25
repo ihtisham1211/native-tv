@@ -46,7 +46,7 @@ Native Tv grew out of [Glasshouse](https://github.com/rorygallagher2024/glasshou
 
 ## What it does
 
-* **[Control the TV without the cloud](dashboard/control.md).** D-pad, typing into the TV's text fields, volume, playback keys, app launcher, picture presets, sound output, power and reboot.
+* **[Control the TV without the cloud](dashboard/control.md).** D-pad, typing into the TV's text fields, volume, playback keys, app launcher, picture presets and saved picture profiles, sound output, power and reboot.
 * **[See what the TV collects, and switch it off](dashboard/privacy.md).** LG's content recognition (ACR, Live Plus), the advertising identifier, data agreements, and an on-TV blocker for LG's ad and telemetry servers, whose list can be downloaded for a router, Pi-hole or AdGuard Home. [What LG's ACR does](administration/acr.md).
 * **[Debloat and clean up](dashboard/apps.md).** Install Homebrew Channel apps, uninstall LG apps, stop background services, hide system apps from the launcher.
 * **[Guard risky actions with an admin PIN](administration/security.md).** A four-digit PIN, asked in the TV's first-run setup, is needed to install and remove apps, change SSH keys, restore a backup and use the power actions, on the TV and in the dashboard.

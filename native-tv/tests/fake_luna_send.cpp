@@ -88,6 +88,88 @@ bool takeHomeTakeoverAppInfoFailure() {
     writeJsonFile(path, Json::numeric(count.number() - 1));
     return true;
 }
+
+// NATIVETV_FAKE_PICTURE_FILE: the picture settings of a TV that keeps them between calls,
+// {input, dynamicRange, mode, modes: {<mode>: {<key>: value}}, inactive: [keys], refuse: [keys]}.
+// A key in inactive is greyed out in LG's menu; one in refuse is refused with the whole write,
+// as a B8 does (Glasshouse #2460). False for a call that is not about them.
+bool answerPicture(const std::string &uri, const Json &payload, Json &reply) {
+    const std::string path = environment("NATIVETV_FAKE_PICTURE_FILE");
+    if (path.empty() || !startsWith(uri, "com.webos.service.settings/") ||
+        payload["category"].string() != "picture")
+        return false;
+    const std::string method = uri.substr(uri.find('/') + 1);
+    JsonFileLock lock(path);
+    Json tv = readJsonFile(path);
+    if (!tv.isObject()) {
+        reply.set("returnValue", Json::flag(false));
+        return true;
+    }
+    const auto listed = [&tv](const char *list, const std::string &key) {
+        for (const Json &item : tv[list].items())
+            if (item.string() == key) return true;
+        return false;
+    };
+    Json offered = Json::array();
+    for (const std::string &mode : tv["modes"].keys()) {
+        Json value = Json::object();
+        value.set("value", Json::text(mode));
+        value.set("visible", Json::flag(true));
+        value.set("active", Json::flag(true));
+        offered.add(value);
+    }
+    Json values = Json::object();
+    values.set("arrayExt", offered);
+    Json settings = tv["modes"][tv["mode"].string()];
+    reply.set("returnValue", Json::flag(true));
+    if (method == "getSystemSettings") {
+        Json asked = Json::object();
+        for (const std::string &key : settings.keys()) asked.set(key, settings[key]);
+        asked.set("pictureMode", tv["mode"]);
+        if (payload["keys"].isArray()) {
+            Json some = Json::object();
+            for (const Json &key : payload["keys"].items())
+                if (asked.has(key.string())) some.set(key.string(), asked[key.string()]);
+            asked = some;
+        }
+        Json dimension = Json::object();
+        dimension.set("input", tv["input"]);
+        dimension.set("dynamicRange", tv["dynamicRange"]);
+        dimension.set("pictureMode", tv["mode"]);
+        reply.set("settings", asked);
+        reply.set("dimension", dimension);
+    } else if (method == "getSystemSettingValues") {
+        reply.set("values", values);
+    } else if (method == "getSystemSettingDesc") {
+        Json results = Json::array();
+        for (const Json &key : payload["keys"].items()) {
+            Json ui = Json::object();
+            ui.set("visible", Json::flag(true));
+            ui.set("active", Json::flag(!listed("inactive", key.string())));
+            Json row = Json::object();
+            row.set("key", key);
+            row.set("ui", ui);
+            if (key.string() == "pictureMode") row.set("values", values);
+            results.add(row);
+        }
+        reply.set("results", results);
+    } else if (method == "setSystemSettings") {
+        const Json wanted = payload["settings"];
+        Json bad = Json::array();
+        for (const std::string &key : wanted.keys())
+            if (listed("refuse", key)) bad.add(Json::text(key));
+        if (bad.size()) {
+            reply.set("returnValue", Json::flag(false));
+            reply.set("errorKey", bad);
+            return true;
+        }
+        for (const std::string &key : wanted.keys())
+            if (key == "pictureMode") tv.set("mode", wanted[key]);
+            else settings.set(key, wanted[key]);
+        writeJsonFile(path, tv);
+    }
+    return true;
+}
 } // namespace
 
 int main(int argc, char **argv) {
@@ -206,7 +288,8 @@ int main(int argc, char **argv) {
     const std::string hdmiMap = environment("NATIVETV_FAKE_HDMI_MAP");
     const bool asksInputMap = uri == "com.webos.service.config/getConfigs" &&
         callPayload["configNames"][0].string().compare(0, 9, "inputMap.") == 0;
-    if (!hdmiMap.empty() && asksInputMap) {
+    if (answerPicture(uri, callPayload, reply)) {
+    } else if (!hdmiMap.empty() && asksInputMap) {
         // configd's input map: no answer at all (a timed-out luna-send), a refusal, or a C4's.
         if (hdmiMap == "silent") return 0;
         if (hdmiMap == "refused") {

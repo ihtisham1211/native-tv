@@ -83,6 +83,8 @@ struct HomeRecentHistoryState {
     std::string path;
 };
 
+class PictureProfiles;
+
 class HttpFrontDoor {
   public:
     HttpFrontDoor(ServerConfig config, std::string version, std::string dataRoot,
@@ -126,6 +128,8 @@ class HttpFrontDoor {
     // The device record, picture modes and sound outputs of the last stats read, for
     // Home Assistant's discovery; invalid before a read has run.
     Json mqttDiscoveryInputs() const;
+    // [{id, called}] of the saved picture profiles, the options of Home Assistant's select.
+    Json pictureProfileNames() const;
     // HDMI tile titles on webOS 9's Home follow the CEC names of what is
     // connected. EIM cannot be subscribed to, so this is called at start, when
     // Home opens and when the TV switches on, never in standby.
@@ -375,6 +379,10 @@ class HttpFrontDoor {
     // A write the TV accepted, from the dashboard or MQTT: the next stats read is made afresh.
     void invalidateStatsAfterWrite() const;
     void sendGameSettings(HttpExchange &exchange) const;
+    PictureProfiles *pictureProfiles() const;
+    // The picture profile actions of /api/control; false for any other action.
+    bool pictureProfileControl(const std::string &action, const Json &value, Json &answer) const;
+    void sendPictureProfiles(HttpExchange &exchange) const;
     void sendGameFrameRate(HttpExchange &exchange) const;
     void sendLgSettings(HttpExchange &exchange) const;
     void handleSavedPage(HttpExchange &exchange) const;
@@ -504,6 +512,8 @@ class HttpFrontDoor {
     mutable std::unique_ptr<ScreensaverControl> screensaverControl_;
     mutable std::once_flag screensaverControlOnce_;
     mutable std::unique_ptr<StatsCollector> statsCollector_;
+    mutable std::once_flag pictureProfilesOnce_;
+    mutable std::unique_ptr<PictureProfiles> pictureProfiles_;
     // Counts the writes invalidateStatsAfterWrite saw, so the OLED readings kept beside the
     // collector know to read again.
     mutable std::atomic<unsigned long long> statsWrites_{0};

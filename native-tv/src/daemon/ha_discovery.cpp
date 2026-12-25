@@ -148,6 +148,16 @@ void applyPictureModes(Json &conf, const Json &requested) {
         "((value_json.get('picture') or {}).get('mode_raw') if value_json.get('picture') else \"standard\")");
 }
 
+void applyPictureProfiles(Json &conf, const Json &profiles) {
+    std::vector<std::string> ids;
+    Json labels = Json::object();
+    for (const Json &profile : profiles.items()) {
+        ids.push_back(profile["id"].string());
+        labels.set(ids.back(), profile["called"]);
+    }
+    applyNamedSelect(conf, ids, labels, "value_json.get('picture_profile')");
+}
+
 void applyTvThemes(Json &conf) {
     std::vector<std::string> ids;
     Json labels = Json::object();
@@ -324,6 +334,10 @@ bool explicitlyIncluded(const Json &entity, const HaDiscoveryOptions &options,
         return false;
     if (!options.piccap && type == "switch" && id == "piccap")
         return false;
+    // A select needs an option: withdrawn once the last profile is deleted.
+    if (id == "picture_profile" && options.pictureProfiles.valid() &&
+        !options.pictureProfiles.size())
+        return false;
     const char *lgRow = lgSettingRowForEntity(id);
     if (lgRow && options.lgSettings.valid() &&
         !findLgSettingRow(options.lgSettings, lgRow).isObject())
@@ -401,6 +415,8 @@ HaDiscoveryBatch buildHaDiscoveryBatch(const HaDiscoveryOptions &requested) {
             applyPictureModes(conf, options.pictureModes);
         else if (id == "sound_output" && options.soundOutputs.valid())
             applySoundOutputs(conf, options.soundOutputs);
+        else if (id == "picture_profile" && options.pictureProfiles.valid())
+            applyPictureProfiles(conf, options.pictureProfiles);
         else if (id == "tv_theme")
             applyTvThemes(conf);
         applyLgSetting(conf, id, options.lgSettings);
