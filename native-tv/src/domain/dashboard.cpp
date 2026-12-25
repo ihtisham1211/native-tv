@@ -1561,7 +1561,11 @@ void settings(Rows &rows, const Json &data) {
                    fields({{"action", Json::text("network")}, {"open", Json::flag(!network)}}))
             : Command(),
         web + (network
-                   ? (data["token"].boolean()
+                   ? (data["password"].boolean()
+                          ? say::msg("tv.settings.web.password",
+                                     "It is on for your home network, and asks for the "
+                                     "dashboard’s password.")
+                      : data["token"].boolean()
                           ? say::msg("tv.settings.web.token",
                                      "It is on for your home network, and needs the dashboard’s "
                                      "access token, which the code under Address includes.")
@@ -1599,6 +1603,18 @@ void settings(Rows &rows, const Json &data) {
                        "Assistant’s Mosquitto add-on, so it can join your automations. The "
                        "broker’s details are entered on your phone."),
         say::msg("tv.settings.open", "Open"));
+    // Set on the web dashboard, and removed there with the password itself: this row is for an
+    // owner who has forgotten it.
+    if (data["password"].boolean())
+        row(rows, say::msg("tv.settings.password", "Dashboard password"), on(true),
+            data["writable"].boolean()
+                ? post(Operation::Setup, fields({{"action", Json::text("passwordOff")}}), true)
+                : Command(),
+            say::msg("tv.settings.password.hint",
+                     "Phones and computers are asked for it before the web dashboard opens. If it "
+                     "is forgotten, turn it off here and set a new one on the web dashboard's "
+                     "Server tab."),
+            "", 1);
     // The wizard asks for the PIN only on a first run, and the dashboard may not set a first PIN
     // without the access token: once removed, this row is where the TV sets it again. Changing or
     // removing a PIN stays on the dashboard, behind the PIN.

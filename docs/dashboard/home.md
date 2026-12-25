@@ -117,8 +117,10 @@ or **24-hour** time, the default. It applies to Home's clock, programme start
 times and the **Clock with date** [screen saver](screen-savers.md); midnight is 12 AM and noon is 12 PM. The choice is saved on the TV and
 does not change LG's clock settings. Resetting the layout keeps the choice.
 
+In the Apple TV theme there is no Apps or Inputs tab: Home holds both, under its dock.
+
 **Show inputs**, **Show Live** and **Show the LG Home tile**, also on both
-dashboards, choose the Inputs tab, the Live tab and the tile that ends the
+dashboards, choose the Inputs tab (the inputs' row in the Apple TV theme), the Live tab and the tile that ends the
 Apps row. **Show inputs** and **Show the LG Home tile** are on by default;
 **Show Live** is off by default, so the Live tab stays out until it is
 switched on. Switching one off leaves only its own part out: the inputs, the

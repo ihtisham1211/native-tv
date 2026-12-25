@@ -1237,6 +1237,7 @@
 "srv.remoteKeys.mute": {"text": "Без звука", "from": "Mute"},
 "srv.remoteKeys.pause": {"text": "Пауза", "from": "Pause"},
 "srv.remoteKeys.play": {"text": "Воспроизведение", "from": "Play"},
+"srv.remoteKeys.playPause": {"text": "Воспроизведение / Пауза", "from": "Play / Pause"},
 "srv.remoteKeys.powerOff": {"text": "Выключить", "from": "Power off"},
 "srv.remoteKeys.rewind": {"text": "Перемотка назад", "from": "Rewind"},
 "srv.remoteKeys.screenOff": {"text": "Выключить экран", "from": "Screen off"},

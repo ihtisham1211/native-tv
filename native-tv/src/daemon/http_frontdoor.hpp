@@ -8,6 +8,7 @@
 #include "daemon/http_proxy.hpp"
 #include "daemon/http_static_assets.hpp"
 #include "service/admin_pin.hpp"
+#include "service/dashboard_password.hpp"
 #include "service/app_catalog.hpp"
 #include "service/app_package_inspector.hpp"
 #include "service/app_package_fetcher.hpp"
@@ -55,6 +56,7 @@ class HomeScreenManager;
 class HomeTakeoverLifecycleManager;
 class ScreensaverManager;
 class TvAppManager;
+class UsbPower;
 class ScreensaverControl;
 class StatsCollector;
 class HomeOrchestrator;
@@ -109,6 +111,9 @@ class HttpFrontDoor {
                   EventLoop *eventLoop = nullptr,
                   VolumeCeilingEnforcer *volumeCeilingEnforcer = nullptr);
     ~HttpFrontDoor();
+    // Ends the video subscription Native Tv Home keeps, for good: the event loop finishes only
+    // once its child has.
+    void stopSubscriptions();
     void handle(HttpExchange &exchange) const;
     // A live state event: the next stats read is made afresh, and the cached
     // reads the event's group makes stale are dropped.
@@ -171,6 +176,8 @@ class HttpFrontDoor {
     // daemon's main scope, so it hands the front door their accessors.
     void setStatusProviders(std::function<Json()> ntp, std::function<Json()> syslog);
     void setTvAppManager(TvAppManager *manager) { tvAppManager_ = manager; }
+    // Without one the USB sockets' power is not offered.
+    void setUsbPower(UsbPower *power) { usbPower_ = power; }
     // Whether GitHub has a newer release: the Server tab's Check button, and
     // the opt-in daily check (checkReleaseIfDue, run hourly).
     void setReleaseChecker(service::ReleaseChecker *checker) { releaseChecker_ = checker; }
@@ -250,6 +257,16 @@ class HttpFrontDoor {
     void handleAdminLock(HttpExchange &exchange) const;
     void handleAdminPin(HttpExchange &exchange) const;
     void setupAdminPin(HttpExchange &exchange, const Json &payload) const;
+    // The dashboard's password (service/dashboard_password.hpp) and its routes.
+    bool browserSignedIn(const HttpRequest &request) const;
+    void answerSignedOut(HttpExchange &exchange) const;
+    void sendPasswordResult(HttpExchange &exchange, service::DashboardPassword::Result result,
+                            const std::string &cookie) const;
+    void sendPasswordStatus(HttpExchange &exchange) const;
+    void handlePasswordLogin(HttpExchange &exchange) const;
+    void handlePasswordLogout(HttpExchange &exchange) const;
+    void handlePasswordChange(HttpExchange &exchange) const;
+    void setupPasswordOff(HttpExchange &exchange, const Json &payload) const;
     std::string activeHandoffUrl() const;
     std::string collectCpuMetrics() const;
     Json withStatsWindows(const Json &system, const std::string &reader) const;
@@ -440,6 +457,7 @@ class HttpFrontDoor {
     mutable std::mutex homePictureMutex_;
     mutable std::shared_ptr<HomePictureTrackingState> homePictureState_;
     mutable std::shared_ptr<LunaSubscription> homePictureVideoSubscription_;
+    bool homePictureStopped_ = false;
     mutable std::shared_ptr<HomeNowTrackingState> homeNowState_;
     mutable std::shared_ptr<HomeRecentHistoryState> homeRecentHistoryState_;
     mutable std::shared_ptr<std::atomic<bool>> homeEscapeActive_;
@@ -455,6 +473,7 @@ class HttpFrontDoor {
     service::AppPackageDownload appPackageFetcher_;
     std::string dataRoot_;
     mutable service::AdminPin adminPin_;
+    mutable service::DashboardPassword dashboardPassword_;
     mutable service::HomeContent homeContent_;
     mutable service::HomeDiscover homeDiscover_;
     mutable service::HomeImageProxy homeImageProxy_;
@@ -509,6 +528,7 @@ class HttpFrontDoor {
     EventLoop *eventLoop_;
     VolumeCeilingEnforcer *volumeCeilingEnforcer_;
     TvAppManager *tvAppManager_ = nullptr;
+    UsbPower *usbPower_ = nullptr;
     mutable std::unique_ptr<ScreensaverControl> screensaverControl_;
     mutable std::once_flag screensaverControlOnce_;
     mutable std::unique_ptr<StatsCollector> statsCollector_;

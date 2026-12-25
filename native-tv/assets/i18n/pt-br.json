@@ -1238,6 +1238,7 @@
 "srv.remoteKeys.mute": {"text": "Silenciar", "from": "Mute"},
 "srv.remoteKeys.pause": {"text": "Pausar", "from": "Pause"},
 "srv.remoteKeys.play": {"text": "Reproduzir", "from": "Play"},
+"srv.remoteKeys.playPause": {"text": "Reproduzir / Pausar", "from": "Play / Pause"},
 "srv.remoteKeys.powerOff": {"text": "Desligar", "from": "Power off"},
 "srv.remoteKeys.rewind": {"text": "Retroceder", "from": "Rewind"},
 "srv.remoteKeys.screenOff": {"text": "Desligar a tela", "from": "Screen off"},

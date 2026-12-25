@@ -73,7 +73,7 @@ browser and may use modern JavaScript.
   `backup_restore`, `picture_profiles`, `home_orchestrator`, `home_crash_breaker`, `home_probe_gate` and `home_*_manager` (Native Tv Home
   and LG's Home screen), `screensaver_*`, `sam_rescan_manager`,
   `remote_keys_reconciler` and `remote_button_log_watcher` (the remote's
-  keys), `services_keeper`, `devtools_firewall`, `retired_files` (files earlier
+  keys), `services_keeper`, `usb_power` (the USB sockets' power), `devtools_firewall`, `retired_files` (files earlier
   releases installed, deleted at start).
 - `native-tv/src/service/` - the logic the daemon calls, testable without a
   TV: `lg_settings`, `oled_care`, `privacy_*`, `adblock*`, `app_*`,

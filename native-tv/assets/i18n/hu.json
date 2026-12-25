@@ -1238,6 +1238,7 @@
 "srv.remoteKeys.mute": {"text": "Némítás", "from": "Mute"},
 "srv.remoteKeys.pause": {"text": "Szünet", "from": "Pause"},
 "srv.remoteKeys.play": {"text": "Lejátszás", "from": "Play"},
+"srv.remoteKeys.playPause": {"text": "Lejátszás / szünet", "from": "Play / Pause"},
 "srv.remoteKeys.powerOff": {"text": "Kikapcsolás", "from": "Power off"},
 "srv.remoteKeys.rewind": {"text": "Visszatekerés", "from": "Rewind"},
 "srv.remoteKeys.screenOff": {"text": "Képernyő ki", "from": "Screen off"},

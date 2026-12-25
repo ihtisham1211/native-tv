@@ -356,6 +356,12 @@ int main(int argc, char **argv) {
                           chain);
         reply.set("returnValue", Json::flag(true));
     } else if (mode == "home-startup-route" &&
+               uri == "com.webos.service.settings/getSystemSettings" &&
+               callPayload["keys"][0].string() == "defaultApps") {
+        // What an earlier build left, which the Home orchestrator's start asks first: nothing.
+        reply.set("returnValue", Json::flag(true));
+        reply.set("settings", Json::object());
+    } else if (mode == "home-startup-route" &&
                uri == "com.webos.service.settings/setSystemSettings") {
         reply.set("returnValue", Json::flag(
             access(environment("NATIVETV_FAKE_HOME_STARTUP_SETTINGS_FAIL").c_str(),
@@ -1007,6 +1013,7 @@ int main(int argc, char **argv) {
         for (int port = 1; port <= 4; ++port) {
             Json device = Json::object();
             device.set("id", Json::text("HDMI_" + std::to_string(port)));
+            device.set("port", Json::numeric(port));
             device.set("connected", Json::flag(port == 1));
             if (port == 1)
                 device.set("label", Json::text("Console"));

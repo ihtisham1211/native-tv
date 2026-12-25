@@ -25,6 +25,7 @@
 #include "daemon/mqtt_publish_payload.hpp"
 #include "daemon/screensaver_manager.hpp"
 #include "daemon/tv_app_manager.hpp"
+#include "daemon/usb_power.hpp"
 #include "daemon/sam_rescan_manager.hpp"
 #include "daemon/game_frame_rate.hpp"
 #include "daemon/ha_entity_catalogue.hpp"
@@ -383,6 +384,7 @@ bool adminRoute(const HttpRequest &request) {
     const std::string &uri = request.uri;
     return uri == "/api/apps/uninstall" || uri == "/api/ssh" || uri == "/api/services/toggle" ||
            uri == "/api/backup" || uri == "/api/settings" || uri == "/api/admin/pin" ||
+           uri == "/api/password" ||
            uri.compare(0, 18, "/api/apps/install/") == 0;
 }
 
@@ -390,6 +392,18 @@ bool adminControlAction(const std::string &action) {
     return action == "reboot" || action == "powerOff" || action == "setDashboardPort" ||
            action == "setNetworkDebuggerAllowed" || action == "installRelease" ||
            action == "tvAppInstall" || action == "tvAppRemove";
+}
+
+const char *const kPasswordCookie = "nativetv_signin";
+// Two passwords of 200 characters, four bytes each, and room for JSON's escapes.
+const size_t kPasswordBodyBytes = 4096;
+
+// Strict: another site's page never sends it, and the dashboard's own requests always do, also
+// after a link from another site. An empty key takes the cookie back.
+std::string passwordCookie(const std::string &key) {
+    const int days = key.empty() ? 0 : service::DashboardPassword::kSignedInDays;
+    return std::string(kPasswordCookie) + "=" + key + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
+           std::to_string(days * 86400);
 }
 
 void sendAdminJson(HttpExchange &exchange, int status, const Json &body,
@@ -1244,7 +1258,7 @@ bool isSetupDemo(const ServerConfig &config, const HttpRequest &request) {
 bool setupRead(HttpExchange &exchange, const ServerConfig &config, const std::string &dataRoot,
                LunaClient &luna, const HttpProxy &proxy,
                const std::string &nativeHandoffUrl, const std::string &model,
-               const std::string &tvTheme, const std::string &version) {
+               const std::string &tvTheme, const std::string &version, bool passwordOn) {
     const HttpRequest &request = exchange.request();
     const bool demo = isSetupDemo(config, request);
     if (!loopbackRequest(request) && !demo) {
@@ -1270,6 +1284,7 @@ bool setupRead(HttpExchange &exchange, const ServerConfig &config, const std::st
     state.set("writable", Json::flag(config.allowControl));
     state.set("network", Json::flag(setupNetworkIsOpen(config.host)));
     state.set("token", Json::flag(!config.token.empty()));
+    state.set("password", Json::flag(passwordOn));
     state.set("adminPin", Json::flag(access(dataFilePath(dataRoot, "admin-pin.json").c_str(), F_OK) == 0));
     std::string address = localIpv4Address();
     if (!address.empty()) {
@@ -1695,6 +1710,7 @@ HttpFrontDoor::HttpFrontDoor(ServerConfig config, std::string version, std::stri
       appCatalog_(version_, std::move(appCatalogFetcher)),
       appPackageFetcher_(std::move(appPackageFetcher)), dataRoot_(std::move(dataRoot)),
       adminPin_(dataFilePath(dataRoot_, "admin-pin.json")),
+      dashboardPassword_(dataFilePath(dataRoot_, "dashboard-password.json")),
       homeContent_(dataRoot_),
       homeDiscover_(dataRoot_),
       homeImageProxy_(dataRoot_),
@@ -1792,9 +1808,14 @@ HttpFrontDoor::HttpFrontDoor(ServerConfig config, std::string version, std::stri
 }
 
 HttpFrontDoor::~HttpFrontDoor() {
+    stopSubscriptions();
+}
+
+void HttpFrontDoor::stopSubscriptions() {
     std::shared_ptr<LunaSubscription> subscription;
     {
         std::lock_guard<std::mutex> lock(homePictureMutex_);
+        homePictureStopped_ = true;
         subscription = std::move(homePictureVideoSubscription_);
     }
     if (subscription) subscription->stop();
@@ -1829,7 +1850,7 @@ void HttpFrontDoor::ensureHomePictureTracking() const {
     std::shared_ptr<LunaSubscription> stop;
     {
         std::lock_guard<std::mutex> lock(homePictureMutex_);
-        if (!wanted) {
+        if (!wanted || homePictureStopped_) {
             stop = std::move(homePictureVideoSubscription_);
         } else if (!homePictureVideoSubscription_) {
             Json payload = Json::object();
@@ -2376,6 +2397,8 @@ Json HttpFrontDoor::serverStatus() const {
         }
     }
     status.set("homeLayout", homeLayout);
+    // Null where the TV is not one of the boards this was tried on.
+    status.set("usbPower", usbPower_ ? usbPower_->status() : Json());
     status.set("prometheusEnabled", Json::flag(document["prometheus"]["enabled"].isBoolean() &&
                                                document["prometheus"]["enabled"].boolean()));
     // Whether films and series are on: the key itself is never sent back.
@@ -2692,6 +2715,16 @@ bool HttpFrontDoor::serverSettingControl(const std::string &action, const Json &
         std::string error;
         if (!ConfigStore(configPath_).setTopLevel(change, &error))
             return fail("could not save setting: " + error);
+        reloadNode();
+        return answer();
+    }
+    if (action == "setUsbPowerAllowed" || action == "setUsbPowerMode" ||
+        action == "setUsbPowerSockets") {
+        if (!usbPower_) return fail("no USB power configured");
+        const std::string error = action == "setUsbPowerAllowed" ? usbPower_->setAllowed(on)
+            : action == "setUsbPowerMode" ? usbPower_->setMode(value.string())
+                                          : usbPower_->setSockets(value);
+        if (!error.empty()) return fail(error);
         reloadNode();
         return answer();
     }
@@ -5204,7 +5237,7 @@ void HttpFrontDoor::sendPrivacyProjection(HttpExchange &exchange) const {
 
 void HttpFrontDoor::setSshKeys(HttpExchange &exchange) const {
     const HttpRequest &request = exchange.request();
-    const bool needsToken = config_.token.empty();
+    const bool needsToken = !requestIsTokenHolder(request, config_.token);
     if (request.method != "POST") {
         Json response = service::sshKeysStatus(systemRoot_, procRoot_);
         response.set("writable", Json::flag(config_.allowControl && !needsToken));
@@ -6359,7 +6392,7 @@ void HttpFrontDoor::setNativeAppSideload(HttpExchange &exchange) const {
     result.set("sideload", Json::flag(enabled));
     if (enabled)
         result.set("sideloadVia", Json::text("config"));
-    else if (!config_.token.empty())
+    else if (requestIsTokenHolder(request, config_.token))
         result.set("sideloadVia", Json::text("token"));
     else if (loopbackRequest(request))
         result.set("sideloadVia", Json::text("tv"));
@@ -6460,7 +6493,7 @@ void HttpFrontDoor::setNativePublicAppsRepos(HttpExchange &exchange) const {
     if (config_.document["apps"]["sideload"].isBoolean() &&
         config_.document["apps"]["sideload"].boolean()) {
         // Explicitly enabled for arbitrary app sources.
-    } else if (config_.token.empty() && !loopbackRequest(request)) {
+    } else if (!requestIsTokenHolder(request, config_.token) && !loopbackRequest(request)) {
         sendInstallError(exchange, 403,
                          say::msg("srv.install.sideloadOff",
                                   "installing from a URL or a file is off; set \"apps\": {\"sideload\": true} in config.json, set a token, or use the TV's web browser"));
@@ -8076,22 +8109,27 @@ bool HttpFrontDoor::updateHomeStartingNotice(const Json &home) const {
     const Json old = loaded.found && loaded.value.isObject()
         ? loaded.value : Json::object();
     const Json keys = old["keys"].isObject() ? old["keys"] : Json::object();
+    const Json holds = old["holds"].isObject() ? old["holds"] : Json::object();
     const std::string homeKey = old["home"].string();
-    const bool hadRemoteState = keys.size() != 0 || !homeKey.empty() ||
+    // size() counts arrays only.
+    const bool keysSet = !keys.keys().empty() || !holds.keys().empty();
+    const bool hadRemoteState = keysSet || !homeKey.empty() ||
         (old["starting"].isString() && !old["starting"].string().empty());
     const bool filterExists = access(filterPath.c_str(), F_OK) == 0;
-    const bool hasRemoteState = keys.size() != 0 || !homeKey.empty() ||
+    const bool hasRemoteState = keysSet || !homeKey.empty() ||
         !starting.empty();
 
     std::string fileError;
+    Json document = Json::object();
     if (!hasRemoteState) {
         if (unlink(mapPath.c_str()) != 0 && errno != ENOENT) return false;
         if (unlink((mapPath + ".last-good").c_str()) != 0 && errno != ENOENT)
             return false;
     } else {
-        Json document = Json::object();
         document.set("keys", keys);
         document.set("updated", Json::text(utcIsoTimestamp()));
+        // Read again at each start: the remote paired may be another one by now.
+        document = service::withRemoteKeyHolds(document, holds, systemRoot_);
         if (!homeKey.empty()) document.set("home", Json::text(homeKey));
         if (!starting.empty()) document.set("starting", Json::text(starting));
         if (!starting.empty() && splash)
@@ -8110,14 +8148,8 @@ bool HttpFrontDoor::updateHomeStartingNotice(const Json &home) const {
         return true;
     }
 
-    Json configValue = Json::object();
-    configValue.set("keys", keys);
-    if (!homeKey.empty()) configValue.set("home", Json::text(homeKey));
-    if (!starting.empty()) configValue.set("starting", Json::text(starting));
-    if (!starting.empty() && splash)
-        configValue.set("splash", Json::flag(true));
     Json mapConfigs = Json::object();
-    mapConfigs.set("nativetv.remoteKeys", configValue);
+    mapConfigs.set("nativetv.remoteKeys", service::remoteKeysFilterValue(document));
     const CommandPolicyContext policyContext = controlPolicyContext(config_);
     const auto writeConfigs = [this, &policyContext](
         const Json &configs, const std::string &action) {
@@ -10459,8 +10491,16 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     const size_t first = id.find_first_not_of(" \t\r\n\f\v");
     const size_t last = id.find_last_not_of(" \t\r\n\f\v");
     id = first == std::string::npos ? "" : id.substr(first, last - first + 1);
+    // What holding the key does, rather than pressing it. Only the JavaScript filter can tell the two.
+    const bool hold = payload["hold"].boolean();
+    const std::string noHold = say::msg("srv.remoteKeys.noHold",
+                                        "Holding this button cannot be set");
 
     if (!service::hasJavaScriptRemoteKeys(systemRoot_)) {
+        if (hold) {
+            sendSetupError(exchange, 400, noHold);
+            return;
+        }
         std::lock_guard<std::mutex> lock(remoteKeysMutex_);
         Json configNames = Json::array();
         configNames.add(Json::text("com.webos.surfacemanager.keyFiltersCpp"));
@@ -10969,10 +11009,12 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     }
 
     bool offered = false;
+    bool holdOffered = false;
     bool homeAssistantKey = false;
     for (const Json &row : remoteKeys["keys"].items())
         if (row["key"].string() == key) {
             offered = true;
+            holdOffered = row["hold"].isObject();
             homeAssistantKey = row["homeAssistant"].boolean();
         }
     if (!offered) {
@@ -10985,6 +11027,15 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     }
     if (action == "open" && id.empty()) {
         sendSetupError(exchange, 400, "lg, nothing or open expected");
+        return;
+    }
+    if (hold && !holdOffered && action != "lg") {
+        sendSetupError(exchange, 400, noHold);
+        return;
+    }
+    if (hold && (action == "nothing" || service::remoteKeyPressOnly(id))) {
+        sendSetupError(exchange, 400, say::msg("srv.remoteKeys.notOnHold",
+                                               "Holding a button cannot do that"));
         return;
     }
     bool validTarget = action != "open";
@@ -11013,13 +11064,25 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     Json updatedKeys = Json::object();
     for (const std::string &name : previousKeys.keys()) {
         const Json value = previousKeys[name];
-        if (name != key && value.isString()) updatedKeys.set(name, value);
+        if ((hold || name != key) && value.isString()) updatedKeys.set(name, value);
     }
-    if (action == "nothing")
+    if (!hold && action == "nothing")
         updatedKeys.set(key, Json::text(""));
-    else if (action == "open")
+    else if (!hold && action == "open")
         updatedKeys.set(key, Json::text(id));
+    const Json previousHolds = document["holds"];
+    Json updatedHolds = Json::object();
+    for (const std::string &name : previousHolds.keys()) {
+        const Json value = previousHolds[name];
+        // A press that needs the whole hold takes the key's own hold away with it.
+        if (value.isString() && (name != key ||
+            (!hold && service::remoteKeyCanHold(systemRoot_, updatedKeys, key))))
+            updatedHolds.set(name, value);
+    }
+    if (hold && action == "open")
+        updatedHolds.set(key, Json::text(id));
     document.set("keys", updatedKeys);
+    document = service::withRemoteKeyHolds(document, updatedHolds, systemRoot_);
     document.set("updated", Json::text(utcIsoTimestamp()));
     std::string fileError;
     if (!mapStore.save(document, &fileError)) {
@@ -11042,7 +11105,8 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
                          !document["home"].string().empty();
     const bool hasStarting = document["starting"].isString() &&
                              !document["starting"].string().empty();
-    if (updatedKeys.keys().empty() && !hasHome && !hasStarting && !inChain) {
+    if (updatedKeys.keys().empty() && updatedHolds.keys().empty() && !hasHome &&
+        !hasStarting && !inChain) {
         (void)exchange.respond(200,
                                {{"Content-Type", "application/json"},
                                 {"Cache-Control", "no-store"}},
@@ -11060,14 +11124,8 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
         return;
     }
 
-    Json configValue = Json::object();
-    configValue.set("keys", updatedKeys);
-    if (hasHome) configValue.set("home", document["home"]);
-    if (hasStarting) configValue.set("starting", document["starting"]);
-    if (hasStarting && document["splash"].boolean())
-        configValue.set("splash", Json::flag(true));
     Json mapConfigs = Json::object();
-    mapConfigs.set("nativetv.remoteKeys", configValue);
+    mapConfigs.set("nativetv.remoteKeys", service::remoteKeysFilterValue(document));
     const CommandPolicyContext policyContext = controlPolicyContext(config_);
     const auto writeConfigs = [this, &policyContext](const Json &configs,
                                                      const std::string &policyAction) {
@@ -11113,7 +11171,7 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     }
 
     if (logger_)
-        logger_->info("remotekeys: " + key +
+        logger_->info("remotekeys: " + key + (hold ? " held:" : "") +
             (action == "lg" ? " restored to LG" : action == "nothing"
                 ? " set to do nothing" : " opens " + id));
     (void)exchange.respond(200,
@@ -14462,7 +14520,7 @@ void HttpFrontDoor::handleAppUpload(HttpExchange &exchange) const {
     }
     const bool sideloadEnabled = config_.document["apps"]["sideload"].isBoolean() &&
                                  config_.document["apps"]["sideload"].boolean();
-    const bool sideloadAllowed = sideloadEnabled || !config_.token.empty() ||
+    const bool sideloadAllowed = sideloadEnabled || requestIsTokenHolder(request, config_.token) ||
                                  loopbackRequest(request);
     if (!sideloadAllowed) {
         sendInstallError(exchange, 403,
@@ -14778,7 +14836,7 @@ void HttpFrontDoor::handleAppInstallUrl(HttpExchange &exchange) const {
     }
     const bool sideloadEnabled = config_.document["apps"]["sideload"].isBoolean() &&
                                  config_.document["apps"]["sideload"].boolean();
-    if (!sideloadEnabled && config_.token.empty() &&
+    if (!sideloadEnabled && !requestIsTokenHolder(request, config_.token) &&
         !loopbackRequest(request)) {
         sendInstallError(exchange, 403,
                          say::msg("srv.install.sideloadOff",
@@ -15027,7 +15085,7 @@ void HttpFrontDoor::sendAppInstallStatus(HttpExchange &exchange) const {
     if (config_.document["apps"]["sideload"].isBoolean() &&
         config_.document["apps"]["sideload"].boolean()) {
         sideloadVia = "config";
-    } else if (!config_.token.empty()) {
+    } else if (requestIsTokenHolder(request, config_.token)) {
         sideloadVia = "token";
     } else if (loopbackRequest(request)) {
         sideloadVia = "tv";
@@ -15991,7 +16049,7 @@ void HttpFrontDoor::handleAdminPin(HttpExchange &exchange) const {
         sendSetupError(exchange, 403, "controls disabled in config");
         return;
     }
-    if (!adminPin_.configured() && config_.token.empty() &&
+    if (!adminPin_.configured() && !requestIsTokenHolder(exchange.request(), config_.token) &&
         !loopbackRequest(exchange.request())) {
         sendSetupError(exchange, 403, "set the first admin PIN on the TV");
         return;
@@ -16050,6 +16108,155 @@ void HttpFrontDoor::setupAdminPin(HttpExchange &exchange, const Json &payload) c
     answer.set("ok", Json::flag(true));
     answer.set("session", Json::text(session));
     sendAdminJson(exchange, 200, answer);
+}
+
+bool HttpFrontDoor::browserSignedIn(const HttpRequest &request) const {
+    for (const std::string &key : cookieValues(request, kPasswordCookie))
+        if (dashboardPassword_.signedIn(key))
+            return true;
+    return false;
+}
+
+// All a browser gets before it signs in: the sign-in itself, and the page and its files, which
+// are the same on every TV. Nothing falls through to the other routes, however the path is written.
+void HttpFrontDoor::answerSignedOut(HttpExchange &exchange) const {
+    const HttpRequest &request = exchange.request();
+    if (request.uri == "/api/password/login" && request.method == "POST") {
+        handlePasswordLogin(exchange);
+        return;
+    }
+    if (staticAssets_.handle(exchange))
+        return;
+    Json refusal = Json::object();
+    refusal.set("ok", Json::flag(false));
+    refusal.set("error", Json::text("password required"));
+    refusal.set("password", Json::flag(true));
+    sendAdminJson(exchange, 401, refusal, {{"Referrer-Policy", "no-referrer"}});
+}
+
+void HttpFrontDoor::sendPasswordResult(HttpExchange &exchange,
+                                       service::DashboardPassword::Result result,
+                                       const std::string &cookie) const {
+    typedef service::DashboardPassword::Result Result;
+    Json answer = Json::object();
+    answer.set("ok", Json::flag(result == Result::Ok));
+    switch (result) {
+    case Result::Ok:
+        sendAdminJson(exchange, 200, answer, {{"Set-Cookie", cookie}});
+        return;
+    case Result::Wrong:
+        if (logger_)
+            logger_->warning("password: a wrong one from " + exchange.request().remoteAddress);
+        answer.set("error", Json::text("wrong password"));
+        sendAdminJson(exchange, 403, answer);
+        return;
+    case Result::Wait:
+        answer.set("error", Json::text("too many wrong passwords; try again in a minute"));
+        sendAdminJson(exchange, 429, answer, {{"Retry-After", "60"}});
+        return;
+    case Result::BadLength:
+        answer.set("error", Json::text("the password must be 8 to 200 characters"));
+        sendAdminJson(exchange, 400, answer);
+        return;
+    case Result::SaveFailed:
+        answer.set("error", Json::text("could not save the password"));
+        sendAdminJson(exchange, 500, answer);
+        return;
+    }
+}
+
+void HttpFrontDoor::sendPasswordStatus(HttpExchange &exchange) const {
+    Json status = Json::object();
+    status.set("ok", Json::flag(true));
+    status.set("on", Json::flag(dashboardPassword_.on()));
+    status.set("browsers", Json::numeric(static_cast<int>(dashboardPassword_.browsers())));
+    status.set("signedIn", Json::flag(browserSignedIn(exchange.request())));
+    status.set("writable", Json::flag(config_.allowControl));
+    sendAdminJson(exchange, 200, status);
+}
+
+void HttpFrontDoor::handlePasswordLogin(HttpExchange &exchange) const {
+    if (rejectCrossSitePost(exchange))
+        return;
+    Json payload;
+    if (!readAdminPayload(exchange, payload, kPasswordBodyBytes))
+        return;
+    if (!dashboardPassword_.on()) {
+        sendSetupError(exchange, 409, "no password is set");
+        return;
+    }
+    const std::string from = exchange.request().remoteAddress;
+    std::string key;
+    const service::DashboardPassword::Result result =
+        dashboardPassword_.signIn(payload["password"].string(), from, key);
+    if (result == service::DashboardPassword::Result::Ok && logger_)
+        logger_->info("password: a browser at " + from + " signed in");
+    sendPasswordResult(exchange, result, passwordCookie(key));
+}
+
+void HttpFrontDoor::handlePasswordLogout(HttpExchange &exchange) const {
+    if (rejectCrossSitePost(exchange))
+        return;
+    Json payload;
+    if (!readAdminPayload(exchange, payload))
+        return;
+    bool saved = true;
+    if (payload["everywhere"].boolean()) {
+        saved = dashboardPassword_.signOutAll();
+    } else {
+        for (const std::string &key : cookieValues(exchange.request(), kPasswordCookie))
+            saved = dashboardPassword_.signOut(key) && saved;
+    }
+    sendPasswordResult(exchange,
+                       saved ? service::DashboardPassword::Result::Ok
+                             : service::DashboardPassword::Result::SaveFailed,
+                       passwordCookie(""));
+}
+
+// Sets, changes or removes the password. Past the admin gate, so a TV with an admin PIN asks for
+// that too. The first password can be set by whoever can use the dashboard, as they can do all
+// the rest already; the TV removes one its owner did not set.
+void HttpFrontDoor::handlePasswordChange(HttpExchange &exchange) const {
+    if (rejectCrossSitePost(exchange))
+        return;
+    Json payload;
+    if (!readAdminPayload(exchange, payload, kPasswordBodyBytes))
+        return;
+    if (!config_.allowControl) {
+        sendSetupError(exchange, 403, say::msg("srv.controlsOff", "controls disabled in config"));
+        return;
+    }
+    const std::string from = exchange.request().remoteAddress;
+    const std::string current = payload["current"].string();
+    const bool removing = payload["remove"].boolean();
+    std::string key;
+    const service::DashboardPassword::Result result =
+        removing ? dashboardPassword_.remove(current, from)
+                 : dashboardPassword_.set(payload["password"].string(), current, from, key);
+    if (result == service::DashboardPassword::Result::Ok && logger_)
+        logger_->warning(std::string("password: ") + (removing ? "removed" : "set") + " from " + from);
+    sendPasswordResult(exchange, result, passwordCookie(key));
+}
+
+// The way back in for a forgotten password: the TV's own Settings, on the TV-only setup route.
+void HttpFrontDoor::setupPasswordOff(HttpExchange &exchange, const Json &payload) const {
+    if (setupDemo(config_, exchange.request(), payload)) {
+        sendAdminJson(exchange, 200, Json::parse("{\"ok\":true,\"demo\":true}"));
+        return;
+    }
+    if (!config_.allowControl) {
+        sendSetupError(exchange, 403, "controls disabled in config");
+        return;
+    }
+    if (!adminAllowed(exchange))
+        return;
+    if (!dashboardPassword_.forget()) {
+        sendSetupError(exchange, 500, "could not remove the password");
+        return;
+    }
+    if (logger_)
+        logger_->warning("password: removed on the TV");
+    sendAdminJson(exchange, 200, Json::parse("{\"ok\":true}"));
 }
 
 void HttpFrontDoor::sendHomeChannels(HttpExchange &exchange) const {
@@ -18055,6 +18262,14 @@ void HttpFrontDoor::expireStats(const std::string &group) const {
 
 void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
     const HttpRequest &request = exchange.request();
+    // Before every route, so one added later is shut as well. Read once: a password removed or
+    // set while this request runs must not leave it past both this check and the token's.
+    const bool passwordOn = dashboardPassword_.on();
+    if (passwordOn && !requestIsTokenHolder(request, config_.token) && !loopbackRequest(request) &&
+        !browserSignedIn(request)) {
+        answerSignedOut(exchange);
+        return;
+    }
     if (request.uri == "/_internal/devtools") {
         setNativeDevtools(exchange);
         return;
@@ -18203,7 +18418,7 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
                                failure.dump());
         return;
     }
-    if (request.uri.compare(0, 5, "/api/") == 0 && request.uri != "/api/admin/login" &&
+    if (!passwordOn && request.uri.compare(0, 5, "/api/") == 0 && request.uri != "/api/admin/login" &&
         !requestIsAuthorized(request, config_.token)) {
         (void)exchange.respond(401,
                                {{"Content-Type", "application/json"},
@@ -18219,6 +18434,12 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
         sendAdminStatus(exchange);
         return;
     }
+    // The PIN signs in where there is a token and no password. With one, four digits must not get
+    // a browser the token, which opens more than the password does.
+    if (passwordOn && request.uri == "/api/admin/login" && request.method == "POST") {
+        sendSetupError(exchange, 409, "the dashboard has a password to sign in with", true);
+        return;
+    }
     if ((request.uri == "/api/admin/unlock" || request.uri == "/api/admin/login") &&
         request.method == "POST") {
         handleAdminUnlock(exchange, request.uri == "/api/admin/login");
@@ -18230,6 +18451,22 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
     }
     if (request.uri == "/api/admin/pin" && request.method == "POST") {
         handleAdminPin(exchange);
+        return;
+    }
+    if (request.uri == "/api/password" && request.method == "GET") {
+        sendPasswordStatus(exchange);
+        return;
+    }
+    if (request.uri == "/api/password" && request.method == "POST") {
+        handlePasswordChange(exchange);
+        return;
+    }
+    if (request.uri == "/api/password/login" && request.method == "POST") {
+        handlePasswordLogin(exchange);
+        return;
+    }
+    if (request.uri == "/api/password/logout" && request.method == "POST") {
+        handlePasswordLogout(exchange);
         return;
     }
     if (request.uri == "/api/home/guide" && request.method == "GET") {
@@ -19105,7 +19342,8 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
     if (request.uri == "/api/setup" && request.method == "GET") {
         (void)setupRead(exchange, config_, dataRoot_, luna_, proxy_, activeHandoffUrl(),
                         statsCollector() ? statsCollector()->deviceModel() : std::string(),
-                        tvThemeId(currentConfigDocument()), displayVersion());
+                        tvThemeId(currentConfigDocument()), displayVersion(),
+                        dashboardPassword_.on());
         return;
     }
     if (request.uri == "/api/setup" && request.method == "POST") {
@@ -19127,6 +19365,8 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
             (void)finishSetup(exchange, config_, dataRoot_, &payload);
         } else if (action == "adminPin") {
             setupAdminPin(exchange, payload);
+        } else if (action == "passwordOff") {
+            setupPasswordOff(exchange, payload);
         } else if (action == "handoff") {
             (void)setupHandoffAction(exchange, "handoff", &payload);
         } else if (action == "handoffStop") {

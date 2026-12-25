@@ -491,6 +491,7 @@ struct Walk {
 
     std::string signature(bool withoutIdle = false) {
         Json value = app().snapshot();
+        value.set("silent", Json::flag(false)); // the heartbeat's, which no key changes
         // The hero's slideshow moves on with time whatever is pressed, and a dimmed screen is dimmed
         // by time too: neither is a key's doing.
         value.set("heroTitle", Json::text(""));
@@ -540,8 +541,8 @@ struct Walk {
             static const std::set<std::string> tabs = {"home", "live", "apps", "inputs"};
             expect(tabs.count(snap["tab"].string()) != 0, "home.tab", "unknown tab " + snap["tab"].string());
             expect(snap["row"].number() < std::max(1.0, rows), "home.row", "row beyond the rows");
-            expect(!snap["arranging"].boolean() || snap["tab"].string() == "apps", "home.arranging",
-                   "rows lifted away from the Apps tab");
+            expect(!snap["arranging"].boolean() || !snap["rowGroup"].string().empty(), "home.arranging",
+                   "a row lifted that is not a kind of apps");
             expect(!snap["editing"].boolean() || !snap["navigation"].boolean(), "home.editing",
                    "editing apps while the focus is on the bar");
             expect(!snap["appMenu"].boolean() ||
@@ -760,7 +761,8 @@ struct Walk {
         }
         if (before == "home" && isOverlay(after) && action.compare(0, 10, "click:card") != 0) {
             const bool onNoCard = focusBefore.size() >= 7 && focusBefore.compare(focusBefore.size() - 7, 7, ", card ") == 0;
-            anchor = {calm && !onNoCard, after, focusBefore};
+            // A save still out can be answered while the overlay is up, and move the card it focused.
+            anchor = {calm && !onNoCard && !app().snapshot()["busy"].boolean(), after, focusBefore};
             return;
         }
         if (!anchor.valid)
