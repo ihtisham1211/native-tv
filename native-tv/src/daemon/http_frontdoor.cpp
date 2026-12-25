@@ -8047,23 +8047,27 @@ bool HttpFrontDoor::updateHomeStartingNotice(const Json &home) const {
     const Json old = loaded.found && loaded.value.isObject()
         ? loaded.value : Json::object();
     const Json keys = old["keys"].isObject() ? old["keys"] : Json::object();
+    const Json holds = old["holds"].isObject() ? old["holds"] : Json::object();
     const std::string homeKey = old["home"].string();
     // size() counts arrays only.
-    const bool hadRemoteState = !keys.keys().empty() || !homeKey.empty() ||
+    const bool keysSet = !keys.keys().empty() || !holds.keys().empty();
+    const bool hadRemoteState = keysSet || !homeKey.empty() ||
         (old["starting"].isString() && !old["starting"].string().empty());
     const bool filterExists = access(filterPath.c_str(), F_OK) == 0;
-    const bool hasRemoteState = !keys.keys().empty() || !homeKey.empty() ||
+    const bool hasRemoteState = keysSet || !homeKey.empty() ||
         !starting.empty();
 
     std::string fileError;
+    Json document = Json::object();
     if (!hasRemoteState) {
         if (unlink(mapPath.c_str()) != 0 && errno != ENOENT) return false;
         if (unlink((mapPath + ".last-good").c_str()) != 0 && errno != ENOENT)
             return false;
     } else {
-        Json document = Json::object();
         document.set("keys", keys);
         document.set("updated", Json::text(utcIsoTimestamp()));
+        // Read again at each start: the remote paired may be another one by now.
+        document = service::withRemoteKeyHolds(document, holds, systemRoot_);
         if (!homeKey.empty()) document.set("home", Json::text(homeKey));
         if (!starting.empty()) document.set("starting", Json::text(starting));
         if (!starting.empty() && splash)
@@ -8082,14 +8086,8 @@ bool HttpFrontDoor::updateHomeStartingNotice(const Json &home) const {
         return true;
     }
 
-    Json configValue = Json::object();
-    configValue.set("keys", keys);
-    if (!homeKey.empty()) configValue.set("home", Json::text(homeKey));
-    if (!starting.empty()) configValue.set("starting", Json::text(starting));
-    if (!starting.empty() && splash)
-        configValue.set("splash", Json::flag(true));
     Json mapConfigs = Json::object();
-    mapConfigs.set("nativetv.remoteKeys", configValue);
+    mapConfigs.set("nativetv.remoteKeys", service::remoteKeysFilterValue(document));
     const CommandPolicyContext policyContext = controlPolicyContext(config_);
     const auto writeConfigs = [this, &policyContext](
         const Json &configs, const std::string &action) {
@@ -10431,8 +10429,16 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     const size_t first = id.find_first_not_of(" \t\r\n\f\v");
     const size_t last = id.find_last_not_of(" \t\r\n\f\v");
     id = first == std::string::npos ? "" : id.substr(first, last - first + 1);
+    // What holding the key does, rather than pressing it. Only the JavaScript filter can tell the two.
+    const bool hold = payload["hold"].boolean();
+    const std::string noHold = say::msg("srv.remoteKeys.noHold",
+                                        "Holding this button cannot be set");
 
     if (!service::hasJavaScriptRemoteKeys(systemRoot_)) {
+        if (hold) {
+            sendSetupError(exchange, 400, noHold);
+            return;
+        }
         std::lock_guard<std::mutex> lock(remoteKeysMutex_);
         Json configNames = Json::array();
         configNames.add(Json::text("com.webos.surfacemanager.keyFiltersCpp"));
@@ -10941,10 +10947,12 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     }
 
     bool offered = false;
+    bool holdOffered = false;
     bool homeAssistantKey = false;
     for (const Json &row : remoteKeys["keys"].items())
         if (row["key"].string() == key) {
             offered = true;
+            holdOffered = row["hold"].isObject();
             homeAssistantKey = row["homeAssistant"].boolean();
         }
     if (!offered) {
@@ -10957,6 +10965,15 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     }
     if (action == "open" && id.empty()) {
         sendSetupError(exchange, 400, "lg, nothing or open expected");
+        return;
+    }
+    if (hold && !holdOffered && action != "lg") {
+        sendSetupError(exchange, 400, noHold);
+        return;
+    }
+    if (hold && (action == "nothing" || service::remoteKeyPressOnly(id))) {
+        sendSetupError(exchange, 400, say::msg("srv.remoteKeys.notOnHold",
+                                               "Holding a button cannot do that"));
         return;
     }
     bool validTarget = action != "open";
@@ -10985,13 +11002,25 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     Json updatedKeys = Json::object();
     for (const std::string &name : previousKeys.keys()) {
         const Json value = previousKeys[name];
-        if (name != key && value.isString()) updatedKeys.set(name, value);
+        if ((hold || name != key) && value.isString()) updatedKeys.set(name, value);
     }
-    if (action == "nothing")
+    if (!hold && action == "nothing")
         updatedKeys.set(key, Json::text(""));
-    else if (action == "open")
+    else if (!hold && action == "open")
         updatedKeys.set(key, Json::text(id));
+    const Json previousHolds = document["holds"];
+    Json updatedHolds = Json::object();
+    for (const std::string &name : previousHolds.keys()) {
+        const Json value = previousHolds[name];
+        // A press that needs the whole hold takes the key's own hold away with it.
+        if (value.isString() && (name != key ||
+            (!hold && service::remoteKeyCanHold(systemRoot_, updatedKeys, key))))
+            updatedHolds.set(name, value);
+    }
+    if (hold && action == "open")
+        updatedHolds.set(key, Json::text(id));
     document.set("keys", updatedKeys);
+    document = service::withRemoteKeyHolds(document, updatedHolds, systemRoot_);
     document.set("updated", Json::text(utcIsoTimestamp()));
     std::string fileError;
     if (!mapStore.save(document, &fileError)) {
@@ -11014,7 +11043,8 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
                          !document["home"].string().empty();
     const bool hasStarting = document["starting"].isString() &&
                              !document["starting"].string().empty();
-    if (updatedKeys.keys().empty() && !hasHome && !hasStarting && !inChain) {
+    if (updatedKeys.keys().empty() && updatedHolds.keys().empty() && !hasHome &&
+        !hasStarting && !inChain) {
         (void)exchange.respond(200,
                                {{"Content-Type", "application/json"},
                                 {"Cache-Control", "no-store"}},
@@ -11032,14 +11062,8 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
         return;
     }
 
-    Json configValue = Json::object();
-    configValue.set("keys", updatedKeys);
-    if (hasHome) configValue.set("home", document["home"]);
-    if (hasStarting) configValue.set("starting", document["starting"]);
-    if (hasStarting && document["splash"].boolean())
-        configValue.set("splash", Json::flag(true));
     Json mapConfigs = Json::object();
-    mapConfigs.set("nativetv.remoteKeys", configValue);
+    mapConfigs.set("nativetv.remoteKeys", service::remoteKeysFilterValue(document));
     const CommandPolicyContext policyContext = controlPolicyContext(config_);
     const auto writeConfigs = [this, &policyContext](const Json &configs,
                                                      const std::string &policyAction) {
@@ -11085,7 +11109,7 @@ void HttpFrontDoor::setRemoteKey(HttpExchange &exchange) const {
     }
 
     if (logger_)
-        logger_->info("remotekeys: " + key +
+        logger_->info("remotekeys: " + key + (hold ? " held:" : "") +
             (action == "lg" ? " restored to LG" : action == "nothing"
                 ? " set to do nothing" : " opens " + id));
     (void)exchange.respond(200,

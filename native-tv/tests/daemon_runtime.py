@@ -9109,12 +9109,18 @@ class DaemonRuntimeTests(unittest.TestCase):
                             process.communicate(timeout=3)
 
     def test_native_remote_keys_survive_a_start_with_an_updated_filter(self):
-        keys = {"guide": "com.webos.app.hdmi1"}
+        # A hold alone and a press alone, with Native Tv Home off: either keeps the map.
+        for keys, holds in (({}, {"guide": "com.webos.app.hdmi1"}),
+                            ({"guide": "com.webos.app.hdmi1"}, {})):
+            with self.subTest(keys=keys, holds=holds):
+                self._start_with_an_updated_key_filter(keys, holds)
+
+    def _start_with_an_updated_key_filter(self, keys, holds):
         binary = Path(sys.argv[1]).resolve()
         fakeLuna = binary.parent / "native-fake-luna-send"
         publicPort = unused_port_pair()
         nodePort = unused_port_pair((publicPort, publicPort + 1))
-        with tempfile.TemporaryDirectory(prefix="nativetv-saved-keys-") as folder:
+        with tempfile.TemporaryDirectory(prefix="nativetv-key-holds-") as folder:
             root = Path(folder)
             dataRoot = root / "data"
             (dataRoot / "native").mkdir(parents=True)
@@ -9123,13 +9129,21 @@ class DaemonRuntimeTests(unittest.TestCase):
             assets.mkdir()
             for path, text in (
                     ("etc/issue", "webOS TV 9.2.2\n"),
-                    ("usr/lib/qt5/qml/KeyFilters/lg-keys.js", "WebOS.Key_webOS_TVGuide\n")):
+                    ("usr/lib/qt5/qml/KeyFilters/lg-keys.js", "WebOS.Key_webOS_TVGuide\n"),
+                    ("usr/share/X11/xkb/keycodes/lg",
+                     "<IR_KEY_GUIDE> = 370; // Qt::Key_webOS_TVGuide=0x01200039\n"),
+                    ("mnt/lg/cmn_data/mrcu/mrcu1.info", "Name = LGE MR21N\n")):
                 (systemRoot / path).parent.mkdir(parents=True, exist_ok=True)
                 (systemRoot / path).write_text(text)
             (dataRoot / "home.json").write_text(json.dumps({"enabled": False}))
             # The filter on the TV is an earlier release's.
             remoteKeys = dataRoot / "remotekeys.json"
-            remoteKeys.write_text(json.dumps({"keys": keys}))
+            saved = {"keys": keys}
+            expected = {"keys": keys}
+            if holds:
+                saved.update({"holds": holds, "holdCodes": {"guide": 1}})
+                expected.update({"holds": holds, "holdCodes": {"guide": 362}, "swapped": ["guide"]})
+            remoteKeys.write_text(json.dumps(saved))
             installed = dataRoot / "remotekeys-filter.js"
             installed.write_text("// an earlier filter\n")
             (dataRoot / "native/remotekeys-filter.js").write_text("// this release's filter\n")
@@ -9145,7 +9159,7 @@ class DaemonRuntimeTests(unittest.TestCase):
             environment = os.environ.copy()
             environment["TVWEB_LUNA_SEND"] = str(fakeLuna)
             environment["TVWEB_DATA_DIR"] = str(dataRoot)
-            environment["TVWEB_PROXY_SECRET"] = "saved-keys-secret-0123456789abcdef"
+            environment["TVWEB_PROXY_SECRET"] = "key-holds-secret-0123456789abcdef"
             environment["TVWEB_NATIVE_HOME_ORCH"] = "1"
             environment["NATIVETV_FAKE_LUNA_MODE"] = "home-startup-route"
             environment["NATIVETV_FAKE_LUNA_DETAILS"] = str(details)
@@ -9180,12 +9194,13 @@ class DaemonRuntimeTests(unittest.TestCase):
                     output, _ = process.communicate(timeout=3)
             self.assertEqual(installed.read_text(), "// this release's filter\n", output)
             made = writes()
-            self.assertEqual(made[0], {"nativetv.remoteKeys": {"keys": keys}}, output)
+            self.assertEqual(made[0], {"nativetv.remoteKeys": expected}, output)
             # Taken out and put back, first, so that the compositor loads the new file.
             chains = [write["com.webos.surfacemanager.keyFilters"] for write in made[1:3]]
             self.assertEqual([[entry["file"] for entry in entries] for entries in chains],
                              [["/lg.js"], [str(installed), "/lg.js"]], output)
-            self.assertEqual(json.loads(remoteKeys.read_text())["keys"], keys)
+            kept = json.loads(remoteKeys.read_text())
+            self.assertEqual((kept["keys"], kept.get("holds", {})), (keys, holds))
 
     def _home_world(self, root, publicPort, token, secret, mode, probeExit=0, nativeClient=None):
         """The files and scripts of a TV that can take LG's Home's place (webOS 11.2, as the lifecycle test has it),
@@ -12844,6 +12859,10 @@ class DaemonRuntimeTests(unittest.TestCase):
             keyFilters.mkdir(parents=True)
             (keyFilters / "streaming.js").write_text(
                 "WebOS.Key_webOS_Netflix WebOS.Key_webOS_Hulu WebOS.Key_webOS_ALEXA")
+            keyTable = systemRoot / "usr/share/X11/xkb/keycodes/lg"
+            keyTable.parent.mkdir(parents=True)
+            keyTable.write_text("<IR_KEY_NETFLIX> = 1045; // Qt::Key_webOS_Netflix=0x01200028\n"
+                                "<IR_KEY_HULU> = 300; // Qt::Key_webOS_Hulu=0x01200029\n")
             (dataRoot / "hidden_apps").parent.mkdir(parents=True)
             (dataRoot / "native").mkdir(parents=True)
             (dataRoot / "native/remotekeys-filter.js").write_text(
@@ -12953,9 +12972,11 @@ class DaemonRuntimeTests(unittest.TestCase):
                 except HTTPError as error:
                     return error.code, error.read()
 
-            def postRemoteKey(key, action, target):
-                requestBody = json.dumps({"key": key, "action": action,
-                                          "id": target}).encode("utf-8")
+            def postRemoteKey(key, action, target, hold=False):
+                payload = {"key": key, "action": action, "id": target}
+                if hold:
+                    payload["hold"] = True
+                requestBody = json.dumps(payload).encode("utf-8")
                 req = Request("http://127.0.0.1:%d/api/remotekeys" % publicPort,
                               data=requestBody, method="POST", headers={
                                   "Authorization": "Bearer " + token,
@@ -13108,7 +13129,8 @@ class DaemonRuntimeTests(unittest.TestCase):
                 homeAssistantChoice = [choice for choice in remoteKeys["choices"]
                                        if choice["id"] == "action:homeAssistant"]
                 self.assertEqual(homeAssistantChoice, [{
-                    "id": "action:homeAssistant", "title": "Home Assistant", "kind": "ha"}])
+                    "id": "action:homeAssistant", "title": "Home Assistant", "kind": "ha",
+                    "pressOnly": True}])
                 self.assertEqual({key["key"]: key.get("homeAssistant", False)
                                   for key in remoteKeys["keys"]},
                                  {"netflix": True, "hulu": False, "alexa": True})
@@ -13132,6 +13154,65 @@ class DaemonRuntimeTests(unittest.TestCase):
                               if key["key"] == "netflix"][0]
                 self.assertEqual((netflixRow["action"], netflixRow["id"], netflixRow["opens"]),
                                  ("open", "action:homeAssistant", "Home Assistant"))
+
+                # What holding a key does, kept beside its press.
+                def savedKeys():
+                    return json.loads((dataRoot / "remotekeys.json").read_text())
+
+                def filterValue():
+                    return [call["payload"]["configs"]["nativetv.remoteKeys"]
+                            for call in map(json.loads, details.read_text().splitlines())
+                            if call["uri"] == "com.webos.service.config/setConfigs" and
+                            "nativetv.remoteKeys" in call["payload"]["configs"]][-1]
+
+                before = savedKeys()
+                for key, action, target, words in (
+                        ("netflix", "open", "org.example.youtube", "cannot be set"),
+                        ("hulu", "nothing", "", "cannot do that"),
+                        ("hulu", "open", "media:volumeUp", "cannot do that"),
+                        ("hulu", "open", "action:homeAssistant", "cannot do that"),
+                        ("hulu", "open", "org.example.absent", "not on this TV")):
+                    status, body = postRemoteKey(key, action, target, hold=True)
+                    self.assertEqual(status, 400, body.decode("utf-8", "replace"))
+                    self.assertIn(words, json.loads(body)["error"])
+                self.assertEqual(savedKeys(), before, "a refused hold changes nothing")
+                status, body = postRemoteKey("hulu", "lg", "")
+                self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+                status, body = postRemoteKey("hulu", "open", "org.example.youtube", hold=True)
+                self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+                self.assertNotIn("hulu", savedKeys()["keys"], "the press is left as it was")
+                self.assertEqual(savedKeys()["holds"], {"hulu": "org.example.youtube"})
+                self.assertEqual(filterValue(), {
+                    "keys": savedKeys()["keys"], "holds": {"hulu": "org.example.youtube"},
+                    "holdCodes": {"hulu": 292}, "home": "com.webos.app.home",
+                    "starting": "Starting Native Tv", "splash": True})
+                status, body = getApps()
+                huluRow = [key for key in json.loads(body)["remoteKeys"]["keys"]
+                           if key["key"] == "hulu"][0]
+                self.assertEqual(huluRow["action"], "lg")
+                self.assertEqual(huluRow["hold"]["id"], "org.example.youtube")
+                # Another key's press leaves it; its own press set to repeat takes it away.
+                status, body = postRemoteKey("netflix", "open", "org.example.youtube")
+                self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+                self.assertEqual(filterValue()["holds"], {"hulu": "org.example.youtube"})
+                status, body = postRemoteKey("netflix", "open", "action:screenOff", hold=True)
+                self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+                status, body = postRemoteKey("hulu", "open", "media:volumeUp")
+                self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+                self.assertEqual(filterValue()["holds"], {"netflix": "action:screenOff"})
+                self.assertEqual(filterValue()["holdCodes"], {})
+                # Back to LG, pressed and held, leaves nothing of either.
+                for key, hold in (("netflix", True), ("netflix", False), ("hulu", False),
+                                  ("alexa", False)):
+                    status, body = postRemoteKey(key, "lg", "", hold=hold)
+                    self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+                self.assertEqual(sorted(savedKeys()), ["home", "keys", "splash", "starting", "updated"])
+                self.assertEqual(filterValue(), {
+                    "keys": {"existing": "org.example.preserved"}, "home": "com.webos.app.home",
+                    "starting": "Starting Native Tv", "splash": True})
+                # One is left for --restore-remote-keys, below, to clear.
+                status, body = postRemoteKey("hulu", "open", "org.example.youtube", hold=True)
+                self.assertEqual(status, 200, body.decode("utf-8", "replace"))
 
                 status, body = getCatalogWithHost("unlisted.example")
                 self.assertEqual(status, 403, body.decode("utf-8", "replace"))
@@ -13169,7 +13250,7 @@ class DaemonRuntimeTests(unittest.TestCase):
                              restored.stdout + restored.stderr)
             self.assertFalse((dataRoot / "remotekeys.json").exists())
             self.assertFalse((dataRoot / "remotekeys.json.last-good").exists(),
-                             "the recovery copy would bring the keys back at the next start")
+                             "a recovery copy would bring the keys and holds back at the next start")
             self.assertFalse((dataRoot / "remotekeys-filter.js").exists())
             restoreWrites = [json.loads(line)["payload"]["configs"]
                              for line in details.read_text().splitlines()
@@ -13311,6 +13392,10 @@ class DaemonRuntimeTests(unittest.TestCase):
                 apps = json.loads(body)
                 self.assertTrue(apps["remoteKeys"]["supported"])
                 self.assertFalse(apps["remoteKeys"]["inChain"])
+                self.assertFalse(any(field.startswith("hold") for row in apps["remoteKeys"]["keys"] for field in row))
+                status, body = request("/api/remotekeys", "POST", {
+                    "key": "netflix", "action": "lg", "hold": True})
+                self.assertEqual(status, 400, body)
                 self.assertEqual([row["key"] for row in apps["remoteKeys"]["keys"]], [
                     "netflix", "amazon", "alexa", "homehub", "ai", "multikey",
                     "multikeyhold", "guide"
@@ -16689,6 +16774,7 @@ class DaemonRuntimeTests(unittest.TestCase):
             remote = dataRoot / "remotekeys.json"
             remote.write_text(json.dumps({
                 "keys": {"guide": "com.example.guide"},
+                "holds": {"guide": "com.example.held"}, "holdCodes": {"guide": 362},
                 "home": "com.webos.app.home", "starting": "Home is starting",
                 "splash": True, "updated": "2026-10-28T00:00:00.000Z"
             }))
@@ -16730,6 +16816,8 @@ class DaemonRuntimeTests(unittest.TestCase):
                          if call["uri"] == "com.webos.service.config/setConfigs" and
                          "nativetv.remoteKeys" in call["payload"]["configs"].keys()]
             self.assertEqual(mapWrites, [{"keys": {"guide": "com.example.guide"},
+                                          "holds": {"guide": "com.example.held"},
+                                          "holdCodes": {"guide": 362},
                                           "home": "com.webos.app.home"}])
 
             remote.write_text(json.dumps({

@@ -772,6 +772,27 @@ These measurements are from [Glasshouse](https://github.com/rorygallagher2024/gl
   `networkinput/test/sendKeyCode` acted as OK on a C2 (webOS 9.2.2), for a remote
   whose own OK is the scroll wheel's press.
 
+## Buttons held (Glasshouse, B8, C1 and C2)
+
+These measurements are from [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s testing; they have not been repeated with Native Tv.
+
+- **`sendKeyCode` refuses the streaming buttons.** On an OLED65B8SLC (webOS 4.4.3) it answered `errorCode -1000,
+  "invalid key"` for 1037 (Netflix), whether the button was set or not. The same code written to `LGE RCU` went
+  through the filters.
+- **A filter's timer can launch an app on webOS 4.** On the same B8 a `genericTimer` callback set from a key handler
+  opened an input while the key was still down.
+- **A Magic Remote times some buttons itself.** Held, an MR22N on a C2 (webOS 9.2.2) sends another key, with nothing of
+  the button's own before or after:
+
+    | Button | Pressed | Held |
+    | --- | --- | --- |
+    | Guide | `KEY_GUIDE` | `KEY_LIST`: opened `com.webos.app.livemenu` |
+    | Settings | `KEY_SETTINGS` | `KEY_ADVANCE_SETTING`: opened `com.palm.app.settings` |
+
+    `KEY_LIST` is `Key_webOS_ProgramList` (795, Linux 787). An MR21N on a C1 (webOS 6.5.3), whose button has List printed on
+    it and Guide beside it, sends `KEY_LIST` pressed and `KEY_GUIDE` held. Its Input, held, sends only `KEY_INPUTHUB`
+    (`Qt.Key_Video`), the Home Hub key, though it has no such button.
+
 ## Native key filters (C5, webOS 11.2.0)
 
 - **No JavaScript filters.** `surface-manager` runs on Weston
