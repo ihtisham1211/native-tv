@@ -483,6 +483,11 @@ void Application::homeEditDone() {
 // replaces it on the next read.
 void Application::saveApps(const std::string &list, const std::vector<std::string> &shown, bool moved,
                            bool hiddenChanged, const Json &hiddenNow, const Json &kinds) {
+    if (state_.busy) { // execute would drop it: the change would show and then come back
+        toast("Still saving the last change. Try again in a moment.");
+        rebuildHome();
+        return;
+    }
     Json order = Json::array();
     for (const auto &id : orderAfterMove(state_.catalogue["order"]["app"], shown))
         order.add(Json::text(id));

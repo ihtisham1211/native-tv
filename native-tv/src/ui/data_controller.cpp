@@ -230,6 +230,10 @@ void Application::response(const Response &response) {
             !(screen_ && screen_->name().compare(0, 6, "setup:") == 0))
             route("setup:welcome");
     } else if (response.channel == "catalogue") {
+        // Read before the save on its way: it would put back what was just hidden or moved. The save's
+        // answer, or its refusal, asks for the catalogue again.
+        if (state_.busy && pending_.operation == Operation::SetHomeLayout && state_.catalogue.valid())
+            return;
         state_.catalogue = data;
         followTheme(data);
         if (state_.serverSilent) {
