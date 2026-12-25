@@ -6755,7 +6755,9 @@ class DaemonRuntimeTests(unittest.TestCase):
                 self.assertEqual(ask("/api/caps?k=" + token[:-1])[0], 401)
                 self.assertEqual(ask("/api/apps/install/url", {"url": "https://example.com/a.ipk"},
                                      phoneKey)[0], 403)
-                self.assertEqual(ask("/api/ssh", {"action": "add", "key": "x"}, phoneKey)[0], 401)
+                self.assertEqual(ask("/api/ssh", {"action": "add", "key": "x"}, phoneKey)[0], 403)
+                self.assertEqual(ask("/api/ssh", cookie=phoneKey)[1]["writable"], False)
+                self.assertEqual(ask("/api/ssh?k=" + token)[1]["writable"], True)
                 self.assertEqual(ask("/api/admin/pin", {"pin": "4821"}, phoneKey)[0], 403)
                 status, body, _ = ask("/api/admin/pin?k=" + token, {"pin": "4821"})
                 self.assertEqual(status, 200, body)
@@ -6764,6 +6766,14 @@ class DaemonRuntimeTests(unittest.TestCase):
                 status, body, _ = ask("/api/admin/login", {"pin": "4821"})
                 self.assertEqual((status, body.get("token"), body.get("password")), (401, None, True))
                 self.assertEqual(ask("/api/admin/unlock", {"pin": "4821"})[0], 401)
+                status, body, _ = ask("/api/admin/login", {"pin": "4821"}, phoneKey)
+                self.assertEqual((status, body.get("token")), (409, None))
+                # Nor does anything a signed-in browser can read hold the token.
+                for route in routes:
+                    for path in route["paths"]:
+                        if "GET" in route["methods"] and path.startswith("/api/"):
+                            _, _, content = raw("GET", path, [("Cookie", phoneKey)])
+                            self.assertNotIn(token.encode(), content, path)
 
                 # Changing or removing it asks for the admin PIN, then the current password.
                 change = {"password": "another password", "current": password}

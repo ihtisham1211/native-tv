@@ -365,8 +365,9 @@ link would. It is refused while the PIN is the default, since anyone on the
 network could try 0000 and would get the token. Onboarding sets the PIN on the
 TV-only setup route (`action: "adminPin"`), and the first PIN from the network
 needs the token, so a machine on a token-less install cannot set it first.
-While the dashboard has a password, `/api/admin/login` is shut like the rest:
-the PIN would otherwise hand out the token and so stand in for the password.
+While the dashboard has a password, `/api/admin/login` answers nobody, signed in
+or not: the PIN would otherwise hand out the token, which opens more than the
+password does.
 
 ## Dashboard password
 

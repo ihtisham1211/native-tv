@@ -864,7 +864,7 @@
       "csrf": "JSON body guard and same-origin Origin/Host comparison when Origin is present",
       "bodyLimit": {"max": 256, "unit": "bytes"},
       "owner": "native",
-      "notes": "The way in for a browser that has no token: the four-digit admin PIN, checked like unlock and under the same lock-out, answers the configured token (when there is one) and an admin session. Refused while the PIN is still the default 0000, which anyone on the network could try. The token gate lets this one route through without a credential."
+      "notes": "The way in for a browser that has no token: the four-digit admin PIN, checked like unlock and under the same lock-out, answers the configured token (when there is one) and an admin session. Refused while the PIN is still the default 0000, which anyone on the network could try. The token gate lets this one route through without a credential. Shut while the dashboard has a password."
     },
     {
       "paths": ["/api/admin/unlock", "/api/admin/lock", "/api/admin/pin"],

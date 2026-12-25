@@ -5157,7 +5157,7 @@ void HttpFrontDoor::sendPrivacyProjection(HttpExchange &exchange) const {
 
 void HttpFrontDoor::setSshKeys(HttpExchange &exchange) const {
     const HttpRequest &request = exchange.request();
-    const bool needsToken = config_.token.empty();
+    const bool needsToken = !requestIsTokenHolder(request, config_.token);
     if (request.method != "POST") {
         Json response = service::sshKeysStatus(systemRoot_, procRoot_);
         response.set("writable", Json::flag(config_.allowControl && !needsToken));
@@ -18322,6 +18322,12 @@ void HttpFrontDoor::dispatch(HttpExchange &exchange) const {
         return;
     if (request.uri == "/api/admin" && request.method == "GET") {
         sendAdminStatus(exchange);
+        return;
+    }
+    // The PIN signs in where there is a token and no password. With one, four digits must not get
+    // a browser the token, which opens more than the password does.
+    if (passwordOn && request.uri == "/api/admin/login" && request.method == "POST") {
+        sendSetupError(exchange, 409, "the dashboard has a password to sign in with", true);
         return;
     }
     if ((request.uri == "/api/admin/unlock" || request.uri == "/api/admin/login") &&

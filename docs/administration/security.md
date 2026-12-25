@@ -53,7 +53,7 @@ it before exposing it more widely.
   risky actions for a browser that has the token and for the TV itself, since
   that hands over nothing they could not already reach. While the dashboard has a
   [password](#the-dashboards-password) this way in is closed: four digits would
-  otherwise stand in for it.
+  otherwise stand in for it, or get a signed-in browser the token.
 - **The Tools tab shows the TV's logs** - its system log, Native Tv's own and,
   if asked, the kernel's - to whoever can reach the dashboard, as `/api/logs`.
   They name the apps in use, the network and the broker the TV talks to. A
@@ -209,15 +209,16 @@ is refused with `401` before the server looks at it, whatever the method.
     ```
 
     With `"allowControl": false` the TV app's row is read-only, and SSH is the
-    way.
+    way, as it is when the admin PIN is forgotten too.
 - **A damaged file keeps the dashboard shut** to the network, with no password
   that opens it, until it is removed in one of those two ways.
 - **Anyone who can open the dashboard can set the first password,** and so
   shut the owner out until it is turned off on the TV. A token prevents
   that, and so does an admin PIN other than the default 0000.
 - **It is not a token.** Where the server asks for a token in particular (SSH
-  keys, installing from a URL or a file, setting the first admin PIN) a signed-in browser
-  without one is still refused.
+  keys, setting the first admin PIN, and installing from a URL or a file while
+  the Apps tab's switch for that is off) a signed-in browser without one is
+  still refused.
 - **It encrypts nothing.** The password and the cookie cross the network as
   plain HTTP, so someone able to watch the traffic can read both. Use a
   password that is used nowhere else. It does not close telnet, which gives
