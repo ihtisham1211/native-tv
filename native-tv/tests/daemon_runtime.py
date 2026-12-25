@@ -7294,7 +7294,9 @@ class DaemonRuntimeTests(unittest.TestCase):
                 screentimeStatus = json.loads(response.read().decode("utf-8"))
                 self.assertEqual(screentimeStatus["ok"], True)
                 self.assertEqual(screentimeStatus["writable"], False)
-                self.assertEqual(screentimeStatus["watchedToday"], 570)
+                # A run over midnight reads a day with nothing watched yet.
+                if time.localtime().tm_yday == time.localtime(nowMs / 1000).tm_yday:
+                    self.assertEqual(screentimeStatus["watchedToday"], 570)
                 self.assertEqual(observed[-1]["path"], "/_internal/native-history")
                 self.assertEqual(observed[-1]["peer"], "")
                 self.assertEqual(observed[-1]["secret"], secret)
@@ -15607,15 +15609,16 @@ class DaemonRuntimeTests(unittest.TestCase):
                 self.assertEqual(json.loads(body)["result"], True,
                                  body.decode("utf-8", "replace"))
                 refreshCalls = [json.loads(line) for line in recordedCalls()[refreshStart:]]
-                self.assertEqual([call["uri"] for call in refreshCalls], [
+                refreshUris = [call["uri"] for call in refreshCalls]
+                self.assertEqual(refreshUris[:4], [
                     "com.webos.service.config/getConfigs",
                     "com.webos.service.config/setConfigs",
                     "com.webos.service.config/setConfigs",
-                    "com.webos.applicationManager/getAppInfo",
-                    "com.webos.applicationManager/listLaunchPoints",
-                    "com.webos.applicationManager/listLaunchPoints",
-                    "com.webos.applicationManager/listLaunchPoints"
-                ])
+                    "com.webos.applicationManager/getAppInfo"])
+                # Until three answers agree: one later than 500 ms, on a busy machine, is asked again.
+                self.assertGreaterEqual(len(refreshUris), 7)
+                self.assertEqual(set(refreshUris[4:]),
+                                 {"com.webos.applicationManager/listLaunchPoints"})
                 self.assertEqual(refreshCalls[3]["payload"], {"id": "netflix"})
                 self.assertFalse(restartLog.exists(),
                                  "a successful nudge must not restart SAM")
