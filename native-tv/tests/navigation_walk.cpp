@@ -507,7 +507,7 @@ struct Walk {
     static bool known(const std::string &name) {
         static const std::set<std::string> exact = {
             "home", "quick", "quick:recents", "profiles", "details", "rename", "search", "pin",
-            "live", "catalog", "qr", "dashboard"};
+            "live", "catalog", "qr", "dashboard", "tvtheme"};
         if (exact.count(name))
             return true;
         for (const char *prefix : {"dashboard:", "quick:", "setup:"})
@@ -933,11 +933,17 @@ int main() {
     // NAVWALK_SEEDS and NAVWALK_STEPS widen a run (a longer search than CI makes).
     const unsigned seeds = std::getenv("NAVWALK_SEEDS") ? static_cast<unsigned>(std::atoi(std::getenv("NAVWALK_SEEDS"))) : 300;
     const int steps = std::getenv("NAVWALK_STEPS") ? std::atoi(std::getenv("NAVWALK_STEPS")) : 80;
+    const char *chosen = std::getenv("NAVWALK_THEME");
+    const std::string theme = chosen ? chosen : "n-google-tv";
     std::map<std::string, unsigned> failures;
     std::map<std::string, std::string> firstFailure;
     unsigned failedSeeds = 0;
     for (unsigned seed = only ? static_cast<unsigned>(std::atoi(only)) : 0;
          seed < (only ? static_cast<unsigned>(std::atoi(only)) + 1 : seeds); ++seed) {
+        if (!kit::useTheme(theme)) { // each walk starts in it: the theme picker is on the way
+            std::printf("no theme %s\n", theme.c_str());
+            return 1;
+        }
         Walk walk(seed);
         walk.verbose = only != nullptr;
         try {

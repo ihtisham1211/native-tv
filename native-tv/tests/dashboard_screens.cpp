@@ -673,6 +673,118 @@ void settings() {
           "A route that names a page opens the section on it, with the focus in its rows");
 }
 
+// Back in the list closes Settings, also after a page Settings itself opened: that page is not where
+// Settings came from.
+void leaving() {
+    for (const char *opened : {"setup:handoff", "tvtheme", "catalog", "live"}) {
+        FakeTransport transport;
+        Application app(transport, "dashboard:settings");
+        uint32_t t = run(app, 16, 300);
+        app.open(opened);
+        t = run(app, t, 300);
+        app.open("dashboard:settings"); // where each of them returns to
+        t = run(app, t, 300);
+        app.key(Key::Back);
+        check(app.screenName() == "dashboard", "Back returns to the sections");
+        app.key(Key::Back);
+        check(app.screenName() == "home", (std::string("Back closes Settings after ") + opened).c_str());
+    }
+}
+
+// Settings in two halves (look::settingsSplit): one list at a time, a section's pages as headings in
+// it, and every word of the strip on the left half.
+void split() {
+    kit::useTheme("n-apple-tv");
+    FakeTransport transport;
+    Application app(transport, "dashboard");
+    reply(app, "caps", R"({"ok":true,"allowPower":true})");
+    reply(app, "settings:data:system", fixture("stats-c4-webos9.json"));
+    uint32_t t = run(app, 16, 700);
+    check(zone(app) == "sections" && hitOf(app.frame(), "sec:row:0") &&
+              !hitOf(app.frame(), "set:row:1"),
+          "Only the sections are listed at first");
+    const Hit *first = hitOf(app.frame(), "sec:row:0");
+    check(first && first->rect.x >= 960, "The list is on the right half");
+    check(app.shows("Readings from the TV"), "The left half says what the section is");
+    app.key(Key::Right);
+    t = run(app, t, 700);
+    check(zone(app) == "rows" && app.snapshot()["focus"].string() == "Live" &&
+              !hitOf(app.frame(), "sec:row:0") && hitOf(app.frame(), "set:row:1"),
+          "Right opens the section: its rows take the list's place, under the first heading");
+    check(app.shows("Memory and storage") && app.snapshot()["pages"].number() == 1,
+          "The section's pages are headings of one list");
+    app.key(Key::Up);
+    check(zone(app) == "rows" && app.snapshot()["focus"].string() == "Live",
+          "There are no tabs above the first row");
+    app.key(Key::Left);
+    t = run(app, t, 700);
+    check(zone(app) == "sections" && hitOf(app.frame(), "sec:row:0") && app.screenName() == "dashboard",
+          "Left returns to the sections");
+    app.key(Key::Ok);
+    t = run(app, t, 700);
+    const Hit *way = hitOf(app.frame(), "set:sections");
+    check(zone(app) == "rows" && way, "The left half can be clicked while a section is open");
+    app.click(way->rect.x + 20, way->rect.y + 20);
+    check(zone(app) == "sections", "A click on the left half returns to them too");
+
+    // A refresh keeps the row, also one far down the joined list.
+    FakeTransport longer;
+    Application home(longer, "dashboard:home");
+    reply(home, "settings:data:home", section("home"));
+    t = run(home, 16, 700);
+    for (int i = 0; i < 60; ++i)
+        home.key(Key::Down);
+    t = run(home, t, 1200);
+    const std::string last = home.snapshot()["focusId"].string();
+    const double scrolled = home.animation().value("set:sy");
+    check(home.snapshot()["focusLast"].boolean() && scrolled < -500, "Down reaches the last row");
+    reply(home, "settings:data:home", section("home"));
+    t = run(home, t, 600);
+    check(home.snapshot()["focusId"].string() == last &&
+              std::fabs(home.animation().value("set:sy") - scrolled) < .5,
+          "A refresh keeps the focus and the scroll");
+
+    // A route that names a page opens on the first row under its heading.
+    FakeTransport named;
+    Application apps(named, "dashboard:home/Apps");
+    reply(apps, "settings:data:home", section("home"));
+    t = run(apps, 16, 700);
+    check(zone(apps) == "rows" && apps.snapshot()["focus"].string() == "Kinds",
+          "The Apps page's first row has the focus");
+
+    // A change that asks twice says so on the left half, and Back cancels it.
+    FakeTransport risky;
+    Application oled(risky, "dashboard:oled");
+    reply(oled, "settings:data:oled", section("oled"));
+    t = run(oled, 16, 700);
+    for (int i = 0; i < 40 && oled.snapshot()["focus"].string() != "Temporal peak control"; ++i)
+        oled.key(Key::Down);
+    t = run(oled, t, 700);
+    check(oled.shows("Turn off"), "The left half says what OK does");
+    oled.key(Key::Ok);
+    check(oled.snapshot()["confirming"].boolean() && risky.writes().empty() &&
+              oled.shows("Press OK again to confirm") && oled.shows("Back cancels"),
+          "The first OK asks, on the left half");
+    oled.key(Key::Back);
+    check(!oled.snapshot()["confirming"].boolean() && zone(oled) == "rows" && risky.writes().empty(),
+          "Back cancels it and stays on the row");
+
+    // The theme can change under the page, from the web dashboard: the layout follows and the focused
+    // row keeps the focus.
+    const std::string row = oled.snapshot()["focusId"].string();
+    kit::useTheme("n-google-tv");
+    t = run(oled, t, 700);
+    check(oled.snapshot()["pages"].number() > 1 && hitOf(oled.frame(), "sec:row:0"),
+          "Google TV shows both lists, and the pages as tabs");
+    check(oled.snapshot()["focusId"].string() == row, "The row keeps the focus on the way to tabs");
+    kit::useTheme("n-apple-tv");
+    t = run(oled, t, 700);
+    check(oled.snapshot()["pages"].number() == 1 && !hitOf(oled.frame(), "sec:row:0") &&
+              oled.snapshot()["focusId"].string() == row,
+          "…and on the way back");
+    kit::useTheme("n-google-tv");
+}
+
 // Every change shows at once, goes through the layer, and is taken back with a message when the
 // TV refuses.
 void writes() {
@@ -1403,6 +1515,8 @@ int main() {
         panel();
         live();
         settings();
+        leaving();
+        split();
         writes();
         catalog();
         idle();

@@ -138,7 +138,7 @@ writing `<name>.actual.png` and `<name>.diff.png` when one fails;
 A capture takes its keys from its script alone; the keyboard and mouse of the computer do not reach it. `golden.py update` rewrites the PNGs after an intended change. The `oled-*` cases
 repeat Home, Apps by kind and Settings with `--theme n-oled-care`, and the `apple-*` cases
 repeat Home, the dock risen to the grid, the bar brought in over its pill, the top picks, Apps
-by kind, Settings, Live, Quick settings, Details, the profiles and the TV theme picker with
+by kind, Settings (the sections, and a section's own list), Live, Quick settings, Details, the profiles and the TV theme picker with
 `--theme n-apple-tv`; every other case
 is `n-google-tv`, so a theme change that touches it shows as a changed golden. A case may name
 `"fixture": "home"`, which serves the stand-in daemon in `tests/home_fixture.py`
@@ -210,7 +210,8 @@ after a write says what was written.
 `native-navigation-walk` (`tests/navigation_walk.cpp`) walks the remote through every screen with
 seeded random keys, OK held, Back held, pointer clicks on the scene's hits, catalogue changes under the
 page and replies that come late, out of order, fail or never come (300 seeds of 80 steps; `NAVWALK_SEED=n`
-replays one seed with its whole trail, `NAVWALK_SEEDS` and `NAVWALK_STEPS` widen a search). After every
+replays one seed with its whole trail, `NAVWALK_SEEDS` and `NAVWALK_STEPS` widen a search, `NAVWALK_THEME` walks another theme, and
+`native-navigation-walk-apple` is the same walk in `n-apple-tv`, which lays Home and Settings out differently). After every
 step the screen is a known one, every focus index is inside what exists, and at rest the focused thing has
 a hit on the canvas. From any state a few taps of Back reach the first Home tab without passing through
 the recent apps, and a tap of Back on the top bar changes nothing; Back from a drawer, Search, Profiles
