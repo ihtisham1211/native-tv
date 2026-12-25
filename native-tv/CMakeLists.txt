@@ -65,6 +65,7 @@ add_library(nativetv_daemon src/daemon/app_tile_manager.cpp
   src/daemon/daily_backup_scheduler.cpp src/daemon/game_frame_rate.cpp
   src/daemon/home_boot_manager.cpp
   src/daemon/home_crash_breaker.cpp
+  src/daemon/usb_power.cpp
   src/daemon/home_orchestrator.cpp
   src/daemon/home_probe_gate.cpp
   src/daemon/home_restore_manager.cpp
@@ -78,6 +79,7 @@ add_library(nativetv_daemon src/daemon/app_tile_manager.cpp
   src/daemon/screensaver_manager.cpp
   src/daemon/screensaver_control.cpp
   src/daemon/backup_restore.cpp
+  src/daemon/picture_profiles.cpp
   src/daemon/stats_collector.cpp
   src/daemon/retired_files.cpp
   src/daemon/launcher_sync.cpp
@@ -138,7 +140,8 @@ add_library(nativetv_tv_services src/service/control_commands.cpp
   src/service/app_package_fetcher.cpp src/service/app_package_inspector.cpp
   src/service/app_package_policy.cpp src/service/app_install_preview.cpp
   src/service/app_install_space.cpp
-  src/service/admin_pin.cpp src/service/app_icons.cpp src/service/app_kinds.cpp src/service/backup.cpp
+  src/service/admin_pin.cpp src/service/dashboard_password.cpp src/service/secret_hash.cpp
+  src/service/app_icons.cpp src/service/app_kinds.cpp src/service/backup.cpp
   src/service/quick_access.cpp src/service/release_check.cpp src/service/release_update.cpp src/service/screen_time.cpp
   src/service/volume_ceiling.cpp src/service/keyboard.cpp
   src/service/screensaver_policy.cpp
@@ -424,6 +427,10 @@ if(BUILD_TESTING)
   target_link_libraries(native-admin-pin-tests PRIVATE nativetv_tv_services)
   target_compile_options(native-admin-pin-tests PRIVATE -Wall -Wextra -Werror)
   add_test(NAME native-admin-pin COMMAND native-admin-pin-tests)
+  add_executable(native-dashboard-password-tests tests/dashboard_password.cpp)
+  target_link_libraries(native-dashboard-password-tests PRIVATE nativetv_tv_services)
+  target_compile_options(native-dashboard-password-tests PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME native-dashboard-password COMMAND native-dashboard-password-tests)
   add_executable(native-app-icons-tests tests/app_icons.cpp)
   target_link_libraries(native-app-icons-tests PRIVATE nativetv_tv_services)
   target_compile_options(native-app-icons-tests PRIVATE -Wall -Wextra -Werror)
@@ -744,6 +751,10 @@ if(BUILD_TESTING)
   target_link_libraries(native-game-frame-rate-tests PRIVATE nativetv_daemon)
   target_compile_options(native-game-frame-rate-tests PRIVATE -Wall -Wextra -Werror -UNDEBUG)
   add_test(NAME native-game-frame-rate COMMAND native-game-frame-rate-tests)
+  add_executable(native-picture-profiles-tests tests/picture_profiles.cpp)
+  target_link_libraries(native-picture-profiles-tests PRIVATE nativetv_daemon)
+  target_compile_options(native-picture-profiles-tests PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME native-picture-profiles COMMAND native-picture-profiles-tests)
   add_executable(native-hostname-cache-tests tests/hostname_cache.cpp)
   target_link_libraries(native-hostname-cache-tests PRIVATE nativetv_daemon)
   target_compile_options(native-hostname-cache-tests PRIVATE -Wall -Wextra -Werror -UNDEBUG)
@@ -768,6 +779,13 @@ if(BUILD_TESTING)
   add_test(NAME native-tvwebctl-scope COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/tvwebctl_scope_test.sh
            ${CMAKE_CURRENT_SOURCE_DIR}/lifecycle/tvwebctl)
   set_tests_properties(native-tvwebctl-scope PROPERTIES TIMEOUT 60)
+  add_executable(native-usb-power-tests tests/usb_power.cpp)
+  target_link_libraries(native-usb-power-tests PRIVATE nativetv_daemon)
+  target_compile_options(native-usb-power-tests PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME native-usb-power COMMAND native-usb-power-tests)
+  # tvwebctl's restore of the sockets, on files of its own; runs anywhere.
+  add_test(NAME native-tvwebctl-usb COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/tvwebctl_usb_test.sh
+           ${CMAKE_CURRENT_SOURCE_DIR}/lifecycle/tvwebctl)
   add_executable(native-services-keeper-tests tests/services_keeper.cpp)
   target_link_libraries(native-services-keeper-tests PRIVATE nativetv_daemon)
   target_compile_options(native-services-keeper-tests PRIVATE -Wall -Wextra -Werror)

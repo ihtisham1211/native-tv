@@ -461,6 +461,9 @@ async function tick() {
     if (q('luxblock')) q('luxblock').hidden = !lux;
     if (lux && q('lux')) q('lux').textContent = Math.round(lux.lux);
 
+    if (q('refreshblock')) q('refreshblock').hidden = !d.screenRefreshHz;
+    if (d.screenRefreshHz && q('refresh-hz')) q('refresh-hz').textContent = d.screenRefreshHz;
+
     const st_ = d.appStorage;
     q('appstore-cell').hidden = !st_;
     if (st_) {
@@ -612,6 +615,7 @@ async function tick() {
         : !ssOn ? ssStartRefused : '');
     }
 
+    picProfilesFollow(d);
     if (d.picture) {
       const pmLeased = getLease('pictureMode', d.picture.mode_raw);
       const curPm = pmLeased !== undefined ? pmLeased : d.picture.mode_raw;

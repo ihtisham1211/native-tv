@@ -10,6 +10,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
@@ -17,6 +18,8 @@
 #include <stdexcept>
 #include <thread>
 #include <vector>
+#include <sys/stat.h>
+#include <unistd.h>
 
 using namespace nativetv;
 using namespace nativetv::daemon;
@@ -105,7 +108,7 @@ struct Tv {
         return found == asked.end() ? 0 : found->second;
     }
 
-    Tv() {
+    explicit Tv(const std::string &root = "/nonexistent-root") {
         StatsDeps d;
         d.luna = [this](const std::string &uri, const Json &payload, Json &reply) {
             const std::string name = key(uri, payload);
@@ -125,7 +128,7 @@ struct Tv {
             return found == liveReplies.end() ? Json() : found->second;
         };
         d.config = [this]() { return config; };
-        d.systemRoot = "/nonexistent-root";
+        d.systemRoot = root;
         d.version = "1.2.3";
         d.address4 = [this]() { return address; };
         d.hostname = [this](const std::string &) { ++hostAsked; return host; };
@@ -695,6 +698,36 @@ void screenOffClearsTheSignal() {
     check(!tv.later(11000, systemWithFacts())["signal"].valid(), "a sleeping source's leftover timing is not a signal");
 }
 
+void refreshRateIsCountedBetweenReads() {
+    char made[] = "/tmp/nativetv-refresh-XXXXXX";
+    check(mkdtemp(made) != nullptr, "a root for the count");
+    const std::string dir = std::string(made) + "/proc", file = dir + "/interrupts";
+    check(mkdir(dir.c_str(), 0700) == 0, "its proc");
+    Tv tv(made);
+    double count = 5000;
+    const auto after = [&](long long ms, double more, const char *name = "osd_irq") {
+        count += more;
+        std::ofstream(file.c_str()) << "           CPU0       CPU1\n 33:   " << static_cast<long long>(count)
+                                    << "     7   GIC-0  65 Level     " << name << "\n 34:  9 9  GIC-0  66 Level  other\n";
+        return tv.later(ms)["screenRefreshHz"];
+    };
+    tv.say(kPower, "{\"returnValue\":true,\"state\":\"Active\"}");
+    check(!after(1000, 0).valid(), "one count says nothing");
+    check(after(2000, 239).number() == 120, "a count short is still 120");
+    check(after(500, 50).number() == 120, "a reading stands until the next");
+    check(after(1500, 150).number() == 100, "a 50 Hz channel");
+    check(after(2000, 174).number() == 87, "an unusual rate is as read");
+    check(!after(60000, 7200).valid(), "a long gap starts again");
+    check(after(1000, 60).number() == 60, "then it reads");
+    check(!after(1000, 60, "vsync").valid(), "a TV without the count");
+    tv.replies[kPower].clear();
+    tv.say(kPower, "{\"returnValue\":true,\"state\":\"Screen Off\"}");
+    check(!after(11000, 1320).valid(), "none while the screen is off");
+    unlink(file.c_str());
+    rmdir(dir.c_str());
+    rmdir(made);
+}
+
 // ---- apps -------------------------------------------------------------------
 
 void installedAppsFromLaunchPoints() {
@@ -1050,6 +1083,7 @@ int main() {
         {"hdmi: the signal follows the input on screen", hdmiSignalFollowsTheInputOnScreen},
         {"hdmi: links and sources", hdmiLinksAndSources},
         {"hdmi: screen off clears the signal", screenOffClearsTheSignal},
+        {"refresh rate: counted between reads", refreshRateIsCountedBetweenReads},
         {"apps: from launch points", installedAppsFromLaunchPoints},
         {"apps: listLaunchPoints fallback", installedAppsFallBackToLaunchPoints},
         {"apps: rescan rules", installedAppsRescanRules},

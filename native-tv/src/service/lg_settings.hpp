@@ -37,6 +37,16 @@ struct LgHeldSetting {
     Json off;
 };
 
+// A setting LG keeps for each picture mode, in the picture category.
+struct LgPictureModeSetting {
+    const char *key;
+    const char *titleKey;
+    const char *title;
+    // LG's menu marks the mode as adjusted (pictureSettingModified) when this one changes.
+    bool marksAdjusted;
+};
+std::vector<LgPictureModeSetting> lgPictureModeSettings();
+
 // The native control path owns the Game Optimizer settings first. Other LG
 // settings keep the Node fallback until their firmware-specific descriptors
 // move with the /api/lgsettings route.

@@ -11,7 +11,7 @@ something is wrong, and Home Assistant and the TV's own browser fail quietly.
 
 | Check | What it catches |
 | :--- | :--- |
-| `check-es5.py` | ES6 syntax, or a call or CSS the TV browser lacks, in the pages the TV shows (`native-tv/assets/google-tv/`). The phone dashboard is not restricted. |
+| `check-es5.py` | ES6 syntax, or a call or CSS the TV browser lacks, in the pages the TV shows (`native-tv/assets/google-tv/`), and ES6 syntax in the remote's key filter (`native-tv/assets/remotekeys-filter.js`). The phone dashboard is not restricted. |
 | `check-ui-ids.py` | An element the dashboard's script reaches for that the page no longer has. |
 | `check-strings.py` | Dashboard text or a `say::msg` message without a key, one key used for two different texts, and a dictionary in `native-tv/assets/i18n/` that does not parse, holds a key nothing uses, or has placeholders or markup that differ from its English, or a language `i18n.js` lists without a file or a name. Translations made from English that has since changed are reported, not failed. [Strings](strings.md) has the rules. |
 | `check-screensavers.py` | Screen saver QML that the TV's QtQuick version cannot load, or with a placeholder the daemon does not fill in. |
@@ -46,6 +46,11 @@ logs each call) and drives it over HTTP. Real captured TV data lives in
 `native-tv/tests/fixtures/tv/`: stats from a B8 (webOS 4), a CX (webOS 5), a G4
 and a C4 (webOS 9), and receiver and settings dumps. Expected values recorded
 from the former Node server are in `native-tv/tests/fixtures/*.json`.
+
+`test_dashboard_password_shuts_every_route_until_signed_in` reads its routes from
+`native-tv/contract/routes.json` and asks for each with every method, so a route added there is
+checked against the dashboard's password without a change to the test. A request with a loopback peer
+and a network address as its Host stands in for a phone.
 
 `node native-tv/tests/ui/run.js [filter]` runs the UI suites.
 `test-hbc-launch.js` checks that the Homebrew launcher opens the native app, attempts setup once if the app is unavailable and offers a retry after a refusal.
@@ -137,8 +142,8 @@ with `--time` and compares each with its PNG, per pixel with a tolerance,
 writing `<name>.actual.png` and `<name>.diff.png` when one fails;
 A capture takes its keys from its script alone; the keyboard and mouse of the computer do not reach it. `golden.py update` rewrites the PNGs after an intended change. The `oled-*` cases
 repeat Home, Apps by kind and Settings with `--theme n-oled-care`, and the `apple-*` cases
-repeat Home, the dock risen to the grid, the bar brought in over its pill, the top picks, Apps
-by kind, Settings (the sections, and a section's own list), Live, Quick settings, Details, the profiles and the TV theme picker with
+repeat Home, the page risen from the dock, the bar brought in over its pill, the apps by kind, a kind
+lifted, the top picks, the inputs, Settings (the sections, and a section's own list), Live, Quick settings, Details, the profiles and the TV theme picker with
 `--theme n-apple-tv`; every other case
 is `n-google-tv`, so a theme change that touches it shows as a changed golden. A case may name
 `"fixture": "home"`, which serves the stand-in daemon in `tests/home_fixture.py`
@@ -342,6 +347,10 @@ the 0.4 s reuse, the early (`fast=1`)
 read, and how expire, clear, forget and the volume refusal are taken. `native-tv/tests/retired_files.cpp` runs the start-up removal of files earlier releases
 installed (two cases on temporary folders).
 
+`native-usb-power` (`tests/usb_power.cpp`) runs the power of the USB sockets on fake `/etc` and `/sys` trees of a C2 and
+two C1s: off by default without a question to LG's library or a write, a device in use never cut, only sockets turned off here
+turned on, nothing turned off in a server's first minute, and a refusal for each reading that differs. No TV has run it.
+
 `native-services-keeper` (`tests/services_keeper.cpp`) runs what the daemon does for switched-off background services besides
 the toggle, on a fake root with scripted programs: at start, dropping the retired ids, removing the old init script, lifting the
 masks, binding the stubs and rewriting the boot hook, and the five-minute stop of a switched-off service found
@@ -468,7 +477,7 @@ against `ui.html` (the 13 panels, five sections, the tab buttons the scripts rev
 `navState` call, and the `?theme=` and `data-theme` behaviour. `test-hdmi-grid.js` runs `hdmiTable()` from `ui/lgsettings.js` and holds that no column of the HDMI inputs
 table keeps a minimum width: three of them once did (150, 130 and 130 px), which pushed the Audio format column off a 390 px phone. `test-lg-uploads-ui.js` runs `renderLgSettings()` and its click handler from the same file: the Privacy tab's "Log uploads to LG" section shows only where the TV reports an upload setting, counts the switches that are on, has no master switch, and sends `lgSetting` for the row clicked. `test-wifi-name.js` runs `tick()` from `ui/readouts.js` against one stats answer and holds that the Network row shows a Wi-Fi name with `&`, `<` or `"` as typed: the row writes its sub-line as text, and a name escaped first showed "Home &amp; Garden". `test-release-card.js` runs `renderRelease()` from `ui/server.js` against the shapes the server sends for the Updates card: a newer release that can be installed from the card and one that cannot, an update at each stage and one that failed (beside its own release only), none, a failed check (beside the last good answer or alone), a check under way, and no release check at all; then the Install button's confirmation and the page's wait for the server to come back with the new version, or to say it failed. `test-pwa.js` holds the install contract: `ui.html` links a manifest with a name, the start URL `/`, standalone display, the page's theme colour and 192, 512 and maskable icons that are PNGs of the size they claim, and the service worker (`assets/pwa/sw.js`) answers page navigations only, with an offline page when the TV is unreachable, and never caches. `test-privacy-area-ui.js` runs `renderSimple()` from `ui/privacy.js`: each area of the Privacy summary with something still on gets a Switch off of its own that sends `privacyAreaOff` with the area's id, and none appears while consents cannot be written; the runtime suite's `test_native_privacy_area_off_switches_off_one_area` holds that the daemon then writes only that area's consents and refuses an unknown area.
 
-`test-remote-keys-filter.js` runs the TV's key filter (`assets/remotekeys-filter.js`) against stand-ins for the compositor's objects: Screen off, Power off, an app, a media control, OK (key code 28, once per press), and Home Assistant, which does nothing on the TV and is not opened as an app; and Home pressed while Native Tv Home is starting, held from LG's filters, with the starting notice until sam reports Native Tv Home's `main` (`nativetv-home`) for `com.webos.app.home`, and then opened. `test-remote-keys-tiles.js` runs `renderRemoteKeys()` and `toggleRemoteKey()` from `ui/apps.js`: the regional and assistant buttons are grouped (Globoplay and Shahid folded away as buttons of other countries' remotes), a key set to Home Assistant shows so, and Home Assistant is a choice only on a key whose row says it receives the presses, with the microphone's note. `native-remote-buttons` reads every reported button from its evdev code and its Qt code in LG's input log (whole numbers only), through a device file as well, and holds that the Remote Button entity declares each as an event type, since Home Assistant drops an undeclared one. `native-remote-keys-catalog` holds the Movies, Microphone, Globoplay and Shahid rows with their countries, the Ivi, Okko, Kinopoisk and LG Shop rows of webOS 11 (offered only where LG has them switched on, written and put back like the other streaming buttons), OK among the buttons, and the Home Assistant choice (offered only with MQTT on, on the reported keys, with neither control switch needed). `test_native_apps_list_projection_and_context_fallback` in `daemon_runtime.py` sets a key to Home Assistant over HTTP, with MQTT on, and has a key whose presses are not reported refused.
+`test-remote-keys-filter.js` runs the TV's key filter (`assets/remotekeys-filter.js`) against stand-ins for the compositor's objects: Screen off, Power off, an app, a media control, OK (key code 28, once per press), and Home Assistant, which does nothing on the TV and is not opened as an app; and Home pressed while Native Tv Home is starting, held from LG's filters, with the starting notice until sam reports Native Tv Home's `main` (`nativetv-home`) for `com.webos.app.home`, and then opened. For a key with a hold it runs the compositor's timers by hand: the press on the release, the hold once while the key is down, a short press sent back to LG and let through once, the keys a Magic Remote sends for a button held and an MR21N's swap, and, with the timer or a call refused or a bad value in configd, the key going on as with no hold. A key with no hold is not timed. `test-remote-keys-tiles.js` runs `renderRemoteKeys()` and `toggleRemoteKey()` from `ui/apps.js`: the regional and assistant buttons are grouped (Globoplay and Shahid folded away as buttons of other countries' remotes), a key set to Home Assistant shows so, and Home Assistant is a choice only on a key whose row says it receives the presses, with the microphone's note; a hold shows on its tile and has its own choices, and setting every key back clears the holds. `native-remote-buttons` reads every reported button from its evdev code and its Qt code in LG's input log (whole numbers only), through a device file as well, and holds that the Remote Button entity declares each as an event type, since Home Assistant drops an undeclared one. `native-remote-keys-catalog` holds the Movies, Microphone, Globoplay and Shahid rows with their countries, the Ivi, Okko, Kinopoisk and LG Shop rows of webOS 11 (offered only where LG has them switched on, written and put back like the other streaming buttons), OK among the buttons, and the Home Assistant choice (offered only with MQTT on, on the reported keys, with neither control switch needed). `test_native_apps_list_projection_and_context_fallback` in `daemon_runtime.py` sets a key to Home Assistant over HTTP, with MQTT on, and has a key whose presses are not reported refused; it also sets holds, has those the key cannot take refused, and checks that setting a key back and `--restore-remote-keys` leave none. `test_native_remote_keys_survive_a_start_with_an_updated_filter` starts the daemon with Native Tv Home off, one press or one hold set and an earlier release's filter installed, and has the new filter loaded and the setting kept.
 
 `native-luna` also covers the urgent call's one extra slot (one key press at a time, ahead of the
 normal calls waiting), a child killed before answering run once more and then given up on, a
@@ -611,6 +620,8 @@ computer's own `tar` makes a bundle whose entries are all root's.
 against stand-in `systemd-run` and `start-stop-daemon`: on a TV they run once, under
 `systemd-run --scope` after a probe, and they run where they are off a TV, where
 `systemd-run` is missing or refuses, inside a scope already, and for `stop` and `status`.
+`tvwebctl_usb_test.sh` (`native-tvwebctl-usb`, any computer) runs `stop` with no daemon: the USB
+sockets noted as turned off have power again, and no other GPIO is written to.
 `scripts/build-ipk.py
 --native-build native-tv/build-webos` includes the shared runtime payload;
 the packager defaults to `native-tv/build-webos` and fails when it is missing. The TV check
@@ -630,6 +641,8 @@ Up/Right/OK/Back injected through the TV input service also opened and closed
 the native Quick settings drawer; compositor captures verified the result.
 The [native README](https://github.com/ihtisham1211/native-tv/blob/main/native-tv/README.md) records tested hardware and
 migration limits.
+
+`test_native_stop_ends_the_subscription_of_native_tv_home` stops the daemon while Native Tv Home and its Picture details are on, and has it exit by itself: `tvwebctl` kills one still there after 8 seconds.
 
 The daemon's remote-key reconcile (`/_internal/remote-keys/apply`, secret-guarded) does the start-up, settings-change, power and half-hourly reapply of the keys, the Home key and the starting message. `test_native_webos11_remote_keys_read_and_write` calls the route (refused without the secret). It also waits past the log
 watcher's 200 ms poll after the AI key is restored and checks the LG record has not come back: `JsonFile::load()` restores a

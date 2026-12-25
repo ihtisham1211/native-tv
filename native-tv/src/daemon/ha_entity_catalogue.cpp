@@ -202,6 +202,12 @@ const Json &catalogueData() {
     "cat": "controls"
   },
   {
+    "id": "picture_profile",
+    "type": "select",
+    "name": "Picture Profile",
+    "cat": "controls"
+  },
+  {
     "id": "tv_theme",
     "type": "select",
     "name": "TV Theme",

@@ -1336,6 +1336,22 @@ void catalog() {
               "A PIN that is set, or controls switched off, leave the row to read only");
         check(findPinRow(fields({{"writable", Json::flag(true)}})).label.empty(),
               "A server that does not say whether a PIN is set shows no row");
+        auto passwordRow = [](bool set, bool writable) {
+            for (const auto &row :
+                 dashboardRows("settings",
+                               fields({{"password", Json::flag(set)}, {"writable", Json::flag(writable)}}),
+                               Json::object()))
+                if (row.label == "Dashboard password")
+                    return row;
+            return MenuRow();
+        };
+        const Command passwordOff = passwordRow(true, true).command;
+        check(passwordOff.operation == Operation::Setup && passwordOff.confirm &&
+                  passwordOff.body["action"].string() == "passwordOff",
+              "A dashboard password can be turned off on the TV, after a second OK");
+        check(passwordRow(false, true).label.empty() &&
+                  passwordRow(true, false).command.operation == Operation::None,
+              "The password row is there only while one is set, and read-only with controls off");
 
         FakeTransport setting;
         Application app(setting, "home");

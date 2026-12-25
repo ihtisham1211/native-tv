@@ -17,6 +17,7 @@
 #include "daemon/launcher_sync.hpp"
 #include "daemon/retired_files.hpp"
 #include "daemon/services_keeper.hpp"
+#include "daemon/usb_power.hpp"
 #include "daemon/tv_app_manager.hpp"
 #include "daemon/event_loop.hpp"
 #include "daemon/game_frame_rate.hpp"
@@ -298,10 +299,12 @@ bool restoreJavaScriptRemoteKeys(CommandPolicyExecutor &policy,
         return false;
     }
 
-    if (unlink(mapPath.c_str()) != 0 && errno != ENOENT) {
-        error = "could not remove the saved remote-key map";
-        return false;
-    }
+    // The recovery copy too, or the next start reads the keys and holds back from it.
+    for (const std::string &path : {mapPath, mapPath + ".last-good"})
+        if (unlink(path.c_str()) != 0 && errno != ENOENT) {
+            error = "could not remove the saved remote-key map";
+            return false;
+        }
 
     Json mapValue = Json::object();
     mapValue.set("keys", Json::object());
@@ -715,6 +718,7 @@ void publishMqttShadowDiscoveryIfReady(
     signature.set("capabilities", runtime->options.capabilities);
     signature.set("installedApps", runtime->options.installedApps);
     signature.set("pictureModes", runtime->options.pictureModes);
+    signature.set("pictureProfiles", runtime->options.pictureProfiles);
     signature.set("soundOutputs", runtime->options.soundOutputs);
     signature.set("lgSettings", runtime->options.lgSettings);
     signature.set("allowPower", Json::flag(runtime->options.allowPower));
@@ -986,6 +990,7 @@ int main(int argc, char **argv) {
         std::unique_ptr<AppTileManager> appTileManager;
         std::unique_ptr<TvAppManager> tvAppManager;
         std::unique_ptr<ServicesKeeper> servicesKeeper;
+        std::unique_ptr<UsbPower> usbPower;
         std::function<Json()> mqttStandingProvider;
         std::unique_ptr<HttpFrontDoor> frontDoor;
         std::unique_ptr<DailyBackupScheduler> dailyBackupScheduler;
@@ -1448,6 +1453,7 @@ int main(int argc, char **argv) {
                     loaded.config.document, systemRoot);
                 discoveryOptions.installedApps = Json::array();
                 discoveryOptions.pictureModes = Json::array();
+                discoveryOptions.pictureProfiles = Json::array();
                 const Json configuredDevice = loaded.config.document["device"];
                 discoveryOptions.device = Json::object();
                 for (const char *key : {"name", "model", "manufacturer", "sw_version"}) {
@@ -1563,6 +1569,9 @@ int main(int argc, char **argv) {
                                 mqttShadowDiscovery->options.soundOutputs = inputs["soundOutputs"];
                             mqttShadowDiscovery->collectorInputs = true;
                         }
+                        if (frontDoor)
+                            mqttShadowDiscovery->options.pictureProfiles =
+                                frontDoor->pictureProfileNames();
                         // The PicCap switch exists once the app answers.
                         mqttShadowDiscovery->options.piccap = piccapPresent->load();
                         mqttShadowDiscovery->options.capabilities =
@@ -1737,7 +1746,7 @@ int main(int argc, char **argv) {
             stateSubscriptions->cache().onChange(
                 [&stateBridge, &syslogForwarder, &stateSubscriptions, &historyRecorder,
                  &remoteBattery, &nativeRemoteKeysReconciler, &frontDoor, &loop,
-                 &mqttShadowAvailability](
+                 &mqttShadowAvailability, &usbPower](
                     const state::Event &event) {
                 if (stateBridge)
                     stateBridge->publish(event);
@@ -1781,6 +1790,11 @@ int main(int argc, char **argv) {
                         }
                     });
                 }
+                // The state as it is when the work runs: a worker may take two changes out of order.
+                if (usbPower && event.group == "power" && event.key == "state")
+                    (void)loop.submitBlocking([&usbPower, &stateSubscriptions]() {
+                        usbPower->powerChanged(stateSubscriptions->snapshot()["power"]["state"].string());
+                    });
                 if (syslogForwarder && event.group == "power" && event.key == "state")
                     syslogForwarder->flush();
                 if (historyRecorder && stateSubscriptions)
@@ -1855,6 +1869,30 @@ int main(int argc, char **argv) {
                                               appTileManager.get(), {}, {},
                                               homeTakeoverLifecycleManager.get(),
                                               &loop, volumeCeilingEnforcer.get()));
+            UsbPowerDeps usbDeps;
+            usbDeps.systemRoot = systemRoot;
+            usbDeps.configPath = loaded.path;
+            usbDeps.run = [&children](const std::vector<std::string> &arguments, std::string &output) {
+                ChildOptions options;
+                options.arguments = arguments;
+                // Not the daemon's own: its library path is for its own libraries.
+                options.environment = {"PATH=/usr/bin:/bin"};
+                options.timeout = std::chrono::milliseconds(10000);
+                options.maximumOutputBytes = 4096;
+                const ChildResult result = children.run(options);
+                output = result.standardOutput;
+                return result.succeeded();
+            };
+            usbDeps.later = [&loop](std::chrono::milliseconds delay, std::function<void()> task) {
+                (void)loop.scheduleAfter(delay, [&loop, task]() { (void)loop.submitBlocking(task); });
+            };
+            usbDeps.log = [&logger](const std::string &message, bool warning) {
+                if (warning) logger.warning(message);
+                else logger.info(message);
+            };
+            usbPower.reset(new UsbPower(std::move(usbDeps)));
+            usbPower->start();
+            frontDoor->setUsbPower(usbPower.get());
             if (nodeFreeHooks) {
                 nodeFreeHooks->restart = [&frontDoor](bool checkOnly, int &status, std::string &body,
                                                       std::string &error) {
@@ -2495,7 +2533,7 @@ int main(int argc, char **argv) {
         bool shutdownStarted = false;
         const EventLoop::TimerId signalPoll =
             loop.scheduleEvery(EventLoop::Milliseconds(250),
-            [&loop, &stateSubscriptions, &historyRecorder, &screenTimeEnforcer,
+            [&loop, &stateSubscriptions, &frontDoor, &historyRecorder, &screenTimeEnforcer,
              &volumeCeilingEnforcer, &remoteBattery, &gameFrameRate, &adBlockManager,
              &dailyBackupScheduler, &releaseCheckScheduler, &mqttShadowClient, &mqttShadowPublisher,
              &mqttShadowTelemetryPublisher, &remoteButtonsReader,
@@ -2548,6 +2586,8 @@ int main(int argc, char **argv) {
                         mqttShadowTelemetryPublisher->stop();
                     if (stateSubscriptions)
                         stateSubscriptions->stop();
+                    if (frontDoor)
+                        frontDoor->stopSubscriptions();
                     if (historyRecorder) {
                         std::string error;
                         historyRecorder->stop(&error);
