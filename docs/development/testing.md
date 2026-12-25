@@ -137,8 +137,8 @@ with `--time` and compares each with its PNG, per pixel with a tolerance,
 writing `<name>.actual.png` and `<name>.diff.png` when one fails;
 A capture takes its keys from its script alone; the keyboard and mouse of the computer do not reach it. `golden.py update` rewrites the PNGs after an intended change. The `oled-*` cases
 repeat Home, Apps by kind and Settings with `--theme n-oled-care`, and the `apple-*` cases
-repeat Home, the dock risen to the grid, the bar brought in over its pill, the top picks, Apps
-by kind, Settings (the sections, and a section's own list), Live, Quick settings, Details, the profiles and the TV theme picker with
+repeat Home, the page risen from the dock, the bar brought in over its pill, the apps by kind, a kind
+lifted, the top picks, the inputs, Settings (the sections, and a section's own list), Live, Quick settings, Details, the profiles and the TV theme picker with
 `--theme n-apple-tv`; every other case
 is `n-google-tv`, so a theme change that touches it shows as a changed golden. A case may name
 `"fixture": "home"`, which serves the stand-in daemon in `tests/home_fixture.py`
