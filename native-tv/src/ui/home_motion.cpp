@@ -273,7 +273,7 @@ void Application::homeData() {
             // The apps lead Home and the feed's rows follow them: they enter without the feed,
             // and the focus will not be on them, so their name is already dim.
             size_t end = 1;
-            while (end < home.rows.size() && home::isApps(home.rows[end])) // a dock's rows of six
+            while (end < home.rows.size() && home::isApps(home.rows[end])) // one scroll's rows of apps
                 ++end;
             homePlayEntrance(0, end);
             for (size_t r = 0; r < end; ++r)
@@ -390,7 +390,7 @@ void Application::homeFocus(bool jump) {
     double stack = home.navigation ? 0
                    : kindRows ? home::kindStackTarget(home.row, home.rows.size())
                    // Editing the dock's apps lifts the row clear of the hint keys under it.
-                   : dock && home.editing ? -kit::look::dockEditLift
+                   : dock && home.editing && !home.row ? -kit::look::dockEditLift
                    : dock     ? kit::geometry::dockStackTarget(static_cast<int>(home.row))
                    : !kit::look::discover ? 0
                               : kit::geometry::stackTarget(static_cast<int>(home.row) -
@@ -502,6 +502,8 @@ void Application::homeArrangeMoveKind(Key key) {
     if ((key == Key::Up && home.row == 0) || (key == Key::Down && home.row + 1 >= home.rows.size()))
         return;
     size_t to = key == Key::Up ? home.row - 1 : home.row + 1;
+    if (!home.rows[to].appsPage)
+        return; // on one scroll the kinds move among themselves, not past the dock or the picks
     std::swap(home.rows[home.row], home.rows[to]);
     double fromScroll = motion_.value(home::id("rx", home.row)),
            toScroll = motion_.value(home::id("rx", to));
