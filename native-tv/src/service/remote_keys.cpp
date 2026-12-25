@@ -353,6 +353,7 @@ std::vector<Choice> mediaChoices() {
         {"ok", "srv.remoteKeys.ok", "OK"},
         {"play", "srv.remoteKeys.play", "Play"},
         {"pause", "srv.remoteKeys.pause", "Pause"},
+        {"playPause", "srv.remoteKeys.playPause", "Play / Pause"},
         {"stop", "srv.remoteKeys.stop", "Stop"},
         {"rewind", "srv.remoteKeys.rewind", "Rewind"},
         {"fastForward", "srv.remoteKeys.fastForward", "Fast forward"},

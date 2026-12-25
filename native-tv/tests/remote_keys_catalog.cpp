@@ -119,6 +119,7 @@ int main() {
     assert(appleTv["title"].string() == "Apple TV" && appleTv["kind"].string() == "input");
     assert(findChoice(result["choices"], "com.webos.app.hdmi2")["title"].string() == "HDMI 2");
     assert(findChoice(result["choices"], "media:fastForward")["title"].string() == "Fast forward");
+    assert(findChoice(result["choices"], "media:playPause")["title"].string() == "Play / Pause");
     // OK is a button press the filter sends as the remote's own OK would.
     assert(findChoice(result["choices"], "media:ok")["title"].string() == "OK");
     assert(findChoice(result["choices"], "media:ok")["kind"].string() == "media");

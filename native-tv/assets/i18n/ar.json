@@ -1168,6 +1168,7 @@
 "srv.remoteKeys.mute": {"text": "كتم الصوت", "from": "Mute"},
 "srv.remoteKeys.pause": {"text": "إيقاف مؤقت", "from": "Pause"},
 "srv.remoteKeys.play": {"text": "تشغيل", "from": "Play"},
+"srv.remoteKeys.playPause": {"text": "تشغيل / إيقاف مؤقت", "from": "Play / Pause"},
 "srv.remoteKeys.powerOff": {"text": "إيقاف التشغيل", "from": "Power off"},
 "srv.remoteKeys.rewind": {"text": "ترجيع", "from": "Rewind"},
 "srv.remoteKeys.screenOff": {"text": "إيقاف الشاشة", "from": "Screen off"},

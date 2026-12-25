@@ -18,7 +18,7 @@ var NETFLIX = 1001, RED = 1002, GUIDE = 1003, VOICE = 1006, MOVIES = 1007, OTHER
 
 // `value` adds to nativetv.remoteKeys; `answers` are the bus's replies, by method.
 function filter(keys, value, answers) {
-  var sent = [], launched = [], logs = [];
+  var sent = [], launched = [], logs = [], subscribed = [], front = { id: '' };
   var context = {
     WebOS: { Key_webOS_Netflix: NETFLIX, Key_webOS_Red: RED, Key_webOS_TVGuide: GUIDE, Key_webOS_Voice: VOICE, Key_webOS_USP: MOVIES },
     Qt: { Key_Super_L: 1999, Key_Search: 1004, Key_Help: 1005 },
@@ -29,8 +29,9 @@ function filter(keys, value, answers) {
         sent.push({ service: service, method: method, payload: payload });
         if (answers && answers[method] && callback) callback(JSON.stringify(answers[method]));
       },
-      subscribe: function () {}
+      subscribe: function (service, method, payload, callback) { subscribed.push({ service: service, callback: callback }); }
     },
+    global: { isForegroundApp: function (id) { return id === front.id; } },
     applicationManager: { launch: function (id, params) { launched.push({ id: id, params: params }); } },
     genericTimer: { set: function () {} },
     console: { info: function () { logs.push(Array.prototype.join.call(arguments, ' ')); }, warn: function () { logs.push(Array.prototype.join.call(arguments, ' ')); } },
@@ -49,7 +50,7 @@ function filter(keys, value, answers) {
       context.__args = [code, pressed !== false, !!repeat];
       return vm.runInContext('handleNativeTvKeys(__args[0], __args[1], __args[2])', context);
     },
-    sent: sent, launched: launched, logs: logs
+    sent: sent, launched: launched, logs: logs, subscribed: subscribed, front: front
   };
 }
 
@@ -114,6 +115,38 @@ assert.strictEqual(ok.press(MOVIES), 'accepted');
 assert.deepStrictEqual(ok.launched, [{ id: 'org.example.movies', params: '{}' }]);
 assert.strictEqual(filter({ voice: 'org.example.assistant' }).press(VOICE), 'accepted');
 console.log('  ok - a key set to OK sends the remote\'s OK once, and Movies and the microphone can be set');
+
+// Play / Pause follows the player in front, asked for only once a key is set to it.
+var toggle = filter({ netflix: 'media:playPause' });
+function toggled() {
+  toggle.sent.length = 0;
+  assert.strictEqual(toggle.press(NETFLIX), 'accepted');
+  toggle.press(NETFLIX, true, true);
+  toggle.press(NETFLIX, false);
+  assert.strictEqual(toggle.sent.length, 1, 'one key for a press, its hold and its release');
+  return JSON.parse(toggle.sent[0].payload).keyCode;
+}
+function player(state) {
+  toggle.subscribed[toggle.subscribed.length - 1].callback(JSON.stringify({ returnValue: true, subscribed: true, foregroundAppInfo: state ? [{ appId: 'youtube', playState: state }] : [] }));
+}
+assert.strictEqual(before.subscribed.length, 0, 'the player is not followed for other keys');
+assert.deepStrictEqual(toggle.subscribed.map(function (s) { return s.service; }), ['com.webos.media']);
+assert.strictEqual(toggled(), 207, 'play before the player is known');
+player('playing');
+assert.strictEqual(toggled(), 119, 'pause while it plays');
+player('paused');
+assert.strictEqual(toggled(), 207, 'play while it is paused');
+player('');
+assert.strictEqual(toggled(), 207, 'play on a menu, never OK');
+toggle.front.id = 'com.webos.app.hdmi2';
+assert.strictEqual(toggled(), 28, 'OK on an HDMI input, for the device');
+player('playing');
+assert.strictEqual(toggle.subscribed.length, 1, 'followed once');
+toggle.subscribed[0].callback(JSON.stringify({ returnValue: false }));
+toggle.front.id = '';
+assert.strictEqual(toggled(), 207, 'a lost subscription forgets what was playing');
+assert.strictEqual(toggle.subscribed.length, 2, 'and the next press follows it again');
+console.log('  ok - Play / Pause pauses a playing player, plays otherwise, and is OK on an HDMI input');
 
 // An unset key with actions around it.
 var passed = filter({ netflix: 'action:screenOff' });

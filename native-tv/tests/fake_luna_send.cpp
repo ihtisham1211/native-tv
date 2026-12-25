@@ -924,6 +924,7 @@ int main(int argc, char **argv) {
         for (int port = 1; port <= 4; ++port) {
             Json device = Json::object();
             device.set("id", Json::text("HDMI_" + std::to_string(port)));
+            device.set("port", Json::numeric(port));
             device.set("connected", Json::flag(port == 1));
             if (port == 1)
                 device.set("label", Json::text("Console"));
