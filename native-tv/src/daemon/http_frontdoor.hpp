@@ -107,6 +107,9 @@ class HttpFrontDoor {
                   EventLoop *eventLoop = nullptr,
                   VolumeCeilingEnforcer *volumeCeilingEnforcer = nullptr);
     ~HttpFrontDoor();
+    // Ends the video subscription Native Tv Home keeps, for good: the event loop finishes only
+    // once its child has.
+    void stopSubscriptions();
     void handle(HttpExchange &exchange) const;
     // A live state event: the next stats read is made afresh, and the cached
     // reads the event's group makes stale are dropped.
@@ -432,6 +435,7 @@ class HttpFrontDoor {
     mutable std::mutex homePictureMutex_;
     mutable std::shared_ptr<HomePictureTrackingState> homePictureState_;
     mutable std::shared_ptr<LunaSubscription> homePictureVideoSubscription_;
+    bool homePictureStopped_ = false;
     mutable std::shared_ptr<HomeNowTrackingState> homeNowState_;
     mutable std::shared_ptr<HomeRecentHistoryState> homeRecentHistoryState_;
     mutable std::shared_ptr<std::atomic<bool>> homeEscapeActive_;

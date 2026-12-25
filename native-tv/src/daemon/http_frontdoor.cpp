@@ -1791,9 +1791,14 @@ HttpFrontDoor::HttpFrontDoor(ServerConfig config, std::string version, std::stri
 }
 
 HttpFrontDoor::~HttpFrontDoor() {
+    stopSubscriptions();
+}
+
+void HttpFrontDoor::stopSubscriptions() {
     std::shared_ptr<LunaSubscription> subscription;
     {
         std::lock_guard<std::mutex> lock(homePictureMutex_);
+        homePictureStopped_ = true;
         subscription = std::move(homePictureVideoSubscription_);
     }
     if (subscription) subscription->stop();
@@ -1828,7 +1833,7 @@ void HttpFrontDoor::ensureHomePictureTracking() const {
     std::shared_ptr<LunaSubscription> stop;
     {
         std::lock_guard<std::mutex> lock(homePictureMutex_);
-        if (!wanted) {
+        if (!wanted || homePictureStopped_) {
             stop = std::move(homePictureVideoSubscription_);
         } else if (!homePictureVideoSubscription_) {
             Json payload = Json::object();

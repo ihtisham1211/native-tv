@@ -2497,7 +2497,7 @@ int main(int argc, char **argv) {
         bool shutdownStarted = false;
         const EventLoop::TimerId signalPoll =
             loop.scheduleEvery(EventLoop::Milliseconds(250),
-            [&loop, &stateSubscriptions, &historyRecorder, &screenTimeEnforcer,
+            [&loop, &stateSubscriptions, &frontDoor, &historyRecorder, &screenTimeEnforcer,
              &volumeCeilingEnforcer, &remoteBattery, &gameFrameRate, &adBlockManager,
              &dailyBackupScheduler, &releaseCheckScheduler, &mqttShadowClient, &mqttShadowPublisher,
              &mqttShadowTelemetryPublisher, &remoteButtonsReader,
@@ -2550,6 +2550,8 @@ int main(int argc, char **argv) {
                         mqttShadowTelemetryPublisher->stop();
                     if (stateSubscriptions)
                         stateSubscriptions->stop();
+                    if (frontDoor)
+                        frontDoor->stopSubscriptions();
                     if (historyRecorder) {
                         std::string error;
                         historyRecorder->stop(&error);
