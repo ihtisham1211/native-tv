@@ -138,7 +138,8 @@ add_library(nativetv_tv_services src/service/control_commands.cpp
   src/service/app_package_fetcher.cpp src/service/app_package_inspector.cpp
   src/service/app_package_policy.cpp src/service/app_install_preview.cpp
   src/service/app_install_space.cpp
-  src/service/admin_pin.cpp src/service/app_icons.cpp src/service/app_kinds.cpp src/service/backup.cpp
+  src/service/admin_pin.cpp src/service/dashboard_password.cpp src/service/secret_hash.cpp
+  src/service/app_icons.cpp src/service/app_kinds.cpp src/service/backup.cpp
   src/service/quick_access.cpp src/service/release_check.cpp src/service/release_update.cpp src/service/screen_time.cpp
   src/service/volume_ceiling.cpp src/service/keyboard.cpp
   src/service/screensaver_policy.cpp
@@ -424,6 +425,10 @@ if(BUILD_TESTING)
   target_link_libraries(native-admin-pin-tests PRIVATE nativetv_tv_services)
   target_compile_options(native-admin-pin-tests PRIVATE -Wall -Wextra -Werror)
   add_test(NAME native-admin-pin COMMAND native-admin-pin-tests)
+  add_executable(native-dashboard-password-tests tests/dashboard_password.cpp)
+  target_link_libraries(native-dashboard-password-tests PRIVATE nativetv_tv_services)
+  target_compile_options(native-dashboard-password-tests PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME native-dashboard-password COMMAND native-dashboard-password-tests)
   add_executable(native-app-icons-tests tests/app_icons.cpp)
   target_link_libraries(native-app-icons-tests PRIVATE nativetv_tv_services)
   target_compile_options(native-app-icons-tests PRIVATE -Wall -Wextra -Werror)

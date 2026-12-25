@@ -6533,6 +6533,299 @@ class DaemonRuntimeTests(unittest.TestCase):
                         process.kill()
                         process.communicate(timeout=3)
 
+    def test_dashboard_password_shuts_every_route_until_signed_in(self):
+        binary = Path(sys.argv[1]).resolve()
+        native = Path(__file__).resolve().parents[1]
+        routes = json.loads((native / "contract/routes.json").read_text())["routes"]
+        token = "password-test-token"
+        password = "correct horse battery"
+        port = unused_port_pair()
+
+        with tempfile.TemporaryDirectory(prefix="nativetv-password-") as folder:
+            root = Path(folder)
+            for name in ("assets", "system", "proc", "data"):
+                (root / name).mkdir()
+            (root / "assets/ui.html").write_text("<!doctype html><title>the dashboard</title>")
+            (root / "assets/pwa").mkdir()
+            (root / "assets/pwa/sw.js").write_text("// worker")
+            passwordFile = root / "data/dashboard-password.json"
+            config = root / "config.json"
+            environment = os.environ.copy()
+            environment.update({"TVWEB_LUNA_SEND": str(binary.parent / "native-fake-luna-send"),
+                                "TVWEB_DATA_DIR": str(root / "data"), "TVWEB_NODE_FREE": "1",
+                                "TVWEB_NATIVE_STATS": "1"})
+            running = []
+
+            # A phone, as far as the server can tell: only a loopback Host makes the TV of a
+            # loopback peer.
+            phone = "192.168.1.50:%d" % port
+            tv = "127.0.0.1:%d" % port
+
+            def raw(method, target, headers=(), body=b"", host=phone):
+                """One request with its target exactly as given; the status, headers and body."""
+                lines = ["%s %s HTTP/1.1" % (method, target), "Host: " + host, "Connection: close"]
+                lines += ["%s: %s" % header for header in headers]
+                if body or method in ("POST", "PUT", "PATCH", "DELETE"):
+                    lines.append("Content-Length: %d" % len(body))
+                with socket.create_connection(("127.0.0.1", port), timeout=20) as connection:
+                    connection.sendall("\r\n".join(lines).encode() + b"\r\n\r\n" + body)
+                    answer = b""
+                    while True:
+                        try:
+                            part = connection.recv(65536)
+                        except ConnectionResetError:
+                            break
+                        if not part:
+                            break
+                        answer += part
+                head, _, content = answer.partition(b"\r\n\r\n")
+                first, *rest = head.decode("latin-1").split("\r\n")
+                return (int(first.split(" ")[1]) if first else 0,
+                        {line.split(":", 1)[0].lower(): line.split(":", 1)[1].strip() for line in rest},
+                        content)
+
+            def ask(path, payload=None, cookie=None, host=phone, extra=()):
+                headers = [("Content-Type", "application/json")] if payload is not None else []
+                if cookie:
+                    headers.append(("Cookie", cookie))
+                body = b"" if payload is None else json.dumps(payload).encode()
+                status, answered, content = raw("GET" if payload is None else "POST", path,
+                                                headers + list(extra), body, host)
+                try:
+                    return status, json.loads(content or b"{}"), answered
+                except ValueError:
+                    return status, {}, answered
+
+            def start(settings):
+                config.write_text(json.dumps(dict({"host": "127.0.0.1", "port": port,
+                                                   "allowControl": True}, **settings)))
+                process = subprocess.Popen(
+                    [str(binary), "--config", str(config), "--heartbeat", str(root / "tvweb.beat"),
+                     "--workers", "4", "--listen", "--assets-root", str(root / "assets"),
+                     "--system-root", str(root / "system"), "--proc-root", str(root / "proc")],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=environment)
+                running.append(process)
+                deadline = time.monotonic() + 15
+                while True:
+                    try:
+                        raw("GET", "/api/caps")
+                        return
+                    except OSError:
+                        if time.monotonic() > deadline or process.poll() is not None:
+                            self.fail("the daemon did not start")
+                        time.sleep(0.03)
+
+            def stop():
+                process = running.pop()
+                process.send_signal(signal.SIGTERM)
+                try:
+                    return process.communicate(timeout=10)[0]
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    return process.communicate(timeout=3)[0]
+
+            def key(headers):
+                cookie = headers["set-cookie"]
+                self.assertRegex(cookie, r"^nativetv_signin=[0-9a-f]{64}; Path=/; HttpOnly; "
+                                         r"SameSite=Strict; Max-Age=7776000$")
+                return cookie.split(";")[0]
+
+            log = ""
+            try:
+                # With none set, nothing changes, and there is nothing to sign in to.
+                start({"prometheus": {"enabled": True}})
+                self.assertEqual(ask("/api/caps")[0], 200)
+                self.assertFalse(passwordFile.exists())
+                status, body, _ = ask("/api/password")
+                self.assertEqual((status, body["on"], body["signedIn"]), (200, False, False))
+                self.assertEqual(ask("/api/password/login", {"password": password})[0], 409)
+
+                # Setting one: long enough, JSON, from this origin, and its setter is signed in.
+                self.assertEqual(ask("/api/password", {"password": "short"})[0], 400)
+                self.assertEqual(raw("POST", "/api/password", [("Content-Type", "text/plain")],
+                                     json.dumps({"password": password}).encode())[0], 415)
+                self.assertEqual(ask("/api/password", {"password": password},
+                                     extra=[("Origin", "http://elsewhere.example")])[0], 403)
+                self.assertFalse(passwordFile.exists())
+                status, body, headers = ask("/api/password", {"password": password})
+                self.assertEqual((status, body), (200, {"ok": True}))
+                setter = key(headers)
+                self.assertEqual(passwordFile.stat().st_mode & 0o777, 0o600)
+                stored = passwordFile.read_text()
+                self.assertNotIn(password, stored)
+                self.assertNotIn(setter.split("=")[1], stored)
+                self.assertGreaterEqual(json.loads(stored)["iterations"], 100000)
+
+                # Signed out, every route in the manifest is shut, whatever the method. The page
+                # and its files are the same on every TV and hold nothing of this one.
+                for route in routes:
+                    for path in route["paths"]:
+                        if not path.startswith("/api/") or path == "/api/password/login":
+                            continue
+                        for method in ("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"):
+                            status, headers, content = raw(
+                                method, path, [("Content-Type", "application/json")],
+                                b"{}" if method == "POST" else b"")
+                            self.assertEqual(status, 401, (method, path, content[:200]))
+                            if method == "GET":
+                                self.assertEqual(json.loads(content), {
+                                    "ok": False, "error": "password required", "password": True})
+                self.assertEqual(raw("GET", "/")[0], 200)
+                self.assertEqual(raw("GET", "/assets/pwa/sw.js")[0], 200)
+
+                # Other ways to write a path, and requests that ask for a stream, get no further.
+                for target in ("//api/stats", "/./api/stats", "/%61pi/stats", "/API/stats", "/api/stats/",
+                               "/api%2fstats", "/api/stats;x", "/assets/../api/stats",
+                               "/assets/..%2fapi/stats", "/assets/%2e%2e/%2e%2e/data/dashboard-password.json",
+                               "/assets/..%5c..%5cdata", "/_internal/home-screen", "/_internal/backup/config",
+                               "/index.html/../api/stats", "/api/password/login/../../stats",
+                               "/api/password/login", "/icons/netflix.png", "/config.json",
+                               "/dashboard-password.json", "http://127.0.0.1:%d/api/stats" % port,
+                               "/api/stats?reader=publish", "/api/setup?demo=1"):
+                    status, _, content = raw("GET", target)
+                    # 0: CivetWeb hangs up on an absolute target without an answer.
+                    self.assertIn(status, (0, 400, 401, 404), (target, content[:200]))
+                    self.assertNotIn(b'"ok":true', content.replace(b" ", b""), target)
+                    self.assertNotIn(b"iterations", content, target)
+                for headers in ([("Upgrade", "websocket"), ("Connection", "Upgrade"),
+                                 ("Sec-WebSocket-Version", "13"),
+                                 ("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")],
+                                [("Accept", "text/event-stream")],
+                                [("X-Forwarded-For", "127.0.0.1"), ("X-Real-IP", "127.0.0.1")],
+                                [("X-HTTP-Method-Override", "GET")],
+                                [("Authorization", "Bearer ")], [("Authorization", "Bearer x")],
+                                [("X-Admin-Session", "x")], [("X-NativeTv-Proxy-Secret", "")],
+                                [("Cookie", "nativetv_signin=")],
+                                [("Cookie", "nativetv_signin=" + "0" * 64)],
+                                [("Cookie", "x" + setter)],
+                                [("Cookie", setter[:-1])]):
+                    self.assertEqual(raw("GET", "/api/stats", headers)[0], 401, headers)
+                for query in ("?k=", "?k", "?k=&k=", "?k=x"):
+                    self.assertEqual(ask("/api/stats" + query)[0], 401, query)
+                # A name that leads a page in the TV's browser here is not the TV.
+                self.assertEqual(ask("/api/stats", host="rebind.example:%d" % port)[0], 401)
+                self.assertEqual(raw("GET", "/api/prometheus/metrics")[0], 401)
+
+                # Signing in: this browser only, and another cookie of the same name does not hide it.
+                status, body, headers = ask("/api/password/login", {"password": "wrong password"})
+                self.assertEqual((status, body["error"]), (403, "wrong password"))
+                self.assertNotIn("set-cookie", headers)
+                self.assertEqual(ask("/api/password/login", {"password": password},
+                                     extra=[("Origin", "http://elsewhere.example")])[0], 403)
+                self.assertEqual(ask("/api/password/login", {"password": [password]})[0], 403)
+                status, body, headers = ask("/api/password/login", {"password": password})
+                self.assertEqual((status, body), (200, {"ok": True}))
+                phoneKey = key(headers)
+                self.assertNotEqual(phoneKey, setter)
+                self.assertEqual(ask("/api/stats", cookie=phoneKey)[0], 200)
+                self.assertEqual(ask("/api/caps", cookie="nativetv_signin=x; a=b; " + phoneKey)[0], 200)
+                self.assertEqual(raw("GET", "/api/prometheus/metrics", [("Cookie", phoneKey)])[0], 200)
+                status, body, _ = ask("/api/password", cookie=phoneKey)
+                self.assertEqual((body["on"], body["browsers"], body["signedIn"]), (True, 2, True))
+
+                # The TV itself is not asked. It is told the password is on, and nothing it or a
+                # signed-in browser reads holds the password, its hash or a key.
+                self.assertEqual(ask("/api/setup", host=tv)[1]["password"], True)
+                saved = json.loads(passwordFile.read_text())
+                for path in ("/api/stats", "/api/caps", "/api/settings", "/api/backup", "/api/logs",
+                             "/api/password", "/api/setup"):
+                    for host, cookie in ((tv, None), (phone, phoneKey)):
+                        status, _, content = raw("GET", path, [("Cookie", cookie)] if cookie else [],
+                                                 host=host)
+                        self.assertNotEqual(status, 401, path)
+                        for secret in [password, saved["salt"], saved["hash"], phoneKey.split("=")[1]] + [
+                                browser["key"] for browser in saved["browsers"]]:
+                            self.assertNotIn(secret.encode(), content, path)
+
+                # A browser signed in is not a holder of the token: SSH keys, packages from
+                # anywhere and the first admin PIN stay refused.
+                self.assertEqual(ask("/api/apps/install/url", {"url": "https://example.com/a.ipk"},
+                                     phoneKey)[0], 403)
+                self.assertEqual(ask("/api/ssh", {"action": "add", "key": "x"}, phoneKey)[0], 403)
+                self.assertEqual(ask("/api/admin/pin", {"pin": "4821"}, phoneKey)[0], 403)
+
+                # Both outlive a restart. With a token as well, either is enough, but the token's
+                # own checks still want the token.
+                log += stop()
+                start({"token": token})
+                self.assertEqual(ask("/api/caps")[1].get("password"), True)
+                self.assertEqual(ask("/api/caps", cookie=phoneKey)[0], 200)
+                self.assertEqual(ask("/api/caps?k=" + token)[0], 200)
+                self.assertEqual(ask("/api/caps", extra=[("Authorization", "Bearer " + token)])[0], 200)
+                self.assertEqual(ask("/api/caps?k=" + token[:-1])[0], 401)
+                self.assertEqual(ask("/api/apps/install/url", {"url": "https://example.com/a.ipk"},
+                                     phoneKey)[0], 403)
+                self.assertEqual(ask("/api/ssh", {"action": "add", "key": "x"}, phoneKey)[0], 401)
+                self.assertEqual(ask("/api/admin/pin", {"pin": "4821"}, phoneKey)[0], 403)
+                status, body, _ = ask("/api/admin/pin?k=" + token, {"pin": "4821"})
+                self.assertEqual(status, 200, body)
+                pinSession = [("X-Admin-Session", body["session"])]
+                # Four digits must not stand in for the password by handing out the token.
+                status, body, _ = ask("/api/admin/login", {"pin": "4821"})
+                self.assertEqual((status, body.get("token"), body.get("password")), (401, None, True))
+                self.assertEqual(ask("/api/admin/unlock", {"pin": "4821"})[0], 401)
+
+                # Changing or removing it asks for the admin PIN, then the current password.
+                change = {"password": "another password", "current": password}
+                self.assertIs(ask("/api/password", change, phoneKey)[1].get("pin"), True)
+                self.assertIs(ask("/api/password", {"remove": True, "current": password},
+                                  phoneKey)[1].get("pin"), True)
+                for wrong in ({"password": "another password"}, {"remove": True},
+                              {"remove": True, "current": "wrong password"}):
+                    status, body, _ = ask("/api/password", wrong, phoneKey, extra=pinSession)
+                    self.assertEqual((status, body["error"]), (403, "wrong password"), wrong)
+                status, _, headers = ask("/api/password", change, phoneKey, extra=pinSession)
+                self.assertEqual(status, 200)
+                changed = key(headers)
+                self.assertEqual(ask("/api/caps", cookie=setter)[0], 401)
+                self.assertEqual(ask("/api/caps", cookie=phoneKey)[0], 401)
+                self.assertEqual(ask("/api/caps", cookie=changed)[0], 200)
+
+                # Signing out ends the browser asking, and takes its cookie back.
+                status, _, headers = ask("/api/password/logout", {}, changed)
+                self.assertEqual((status, "Max-Age=0" in headers["set-cookie"]), (200, True))
+                self.assertEqual(ask("/api/caps", cookie=changed)[0], 401)
+                _, _, headers = ask("/api/password/login", {"password": "another password"})
+                self.assertEqual(ask("/api/password/logout", {"everywhere": True}, key(headers))[0], 200)
+                self.assertEqual(ask("/api/password", host=tv)[1]["browsers"], 0)
+
+                # Guessing: the limit answers 429 before the right password is looked at.
+                statuses = [ask("/api/password/login", {"password": "guess number %d" % guess})[0]
+                            for guess in range(8)]
+                self.assertIn(429, statuses)
+                self.assertEqual(set(statuses), {403, 429})
+
+                # Forgotten: the TV turns it off, with the admin PIN where there is one, and only the TV.
+                off = {"action": "passwordOff"}
+                self.assertEqual(ask("/api/setup", off)[0], 401)
+                self.assertEqual(ask("/api/setup?k=" + token, off, extra=pinSession)[0], 403)
+                self.assertIs(ask("/api/setup", off, host=tv)[1].get("pin"), True)
+                self.assertTrue(passwordFile.exists())
+                self.assertEqual(ask("/api/setup", off, host=tv, extra=pinSession)[0], 200)
+                self.assertFalse(passwordFile.exists())
+                # The token gates as it did before.
+                self.assertEqual(ask("/api/caps")[1], {"ok": False, "error": "bad or missing token"})
+                self.assertEqual(ask("/api/admin/login", {"pin": "4821"})[1].get("token"), token)
+
+                # A damaged file keeps the network out, and the TV can still turn it off.
+                log += stop()
+                (root / "data/admin-pin.json").unlink()
+                passwordFile.write_text('{"salt":')
+                start({})
+                self.assertEqual(ask("/api/caps")[0], 401)
+                self.assertEqual(ask("/api/password/login", {"password": password})[0], 403)
+                self.assertEqual(ask("/api/caps", host=tv)[0], 200)
+                self.assertEqual(ask("/api/setup", off, host=tv)[0], 200)
+                self.assertEqual(ask("/api/caps")[0], 200)
+                log += stop()
+            finally:
+                while running:
+                    log += stop()
+            self.assertIn("password: set from", log)
+            for secret in (password, "another password", "wrong password", "guess number",
+                           setter.split("=")[1], phoneKey.split("=")[1]):
+                self.assertNotIn(secret, log)
+
     def test_front_door_auth_proxy_and_shutdown(self):
         binary = Path(sys.argv[1]).resolve()
         sourceAssets = Path(__file__).resolve().parents[1] / "web"
