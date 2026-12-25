@@ -64,7 +64,9 @@ A change shows the moment OK is pressed: the switch has already slid and a faint
 
   ![Apple TV Home with the bar in: the profile, Home, Search, Settings and the clock](../screenshots/tv-home-apple-tv-bar.jpg)
 
-  The pictures are from the Mac client against a webOS OSE VM's daemon with its apps and feed, not from a TV.
+  ![Apple TV Home further down: Top picks, the inputs and the feed's next row](../screenshots/tv-home-apple-tv-picks.jpg)
+
+  The pictures are from the client on a Mac with sample apps and films, not from a TV.
 
 The idle behaviour is the same in every theme: the dim after 30 seconds and the screen saver's start time in Settings are not the theme's.
 
