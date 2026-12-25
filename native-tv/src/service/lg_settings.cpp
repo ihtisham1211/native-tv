@@ -65,6 +65,9 @@ struct DashboardRow {
     bool storeAsBoolean;
     // LG's own start-up writes this one on again, so an off chosen here is put back.
     bool holdsOff;
+    // Offered only as the TV describes it: no description, or one that says it
+    // is not visible, and there is no row; and only the choices described.
+    bool describedOnly;
 
     DashboardRow(const char *idValue, const char *sectionValue,
                  const char *categoryValue, const char *keyValue, Kind kindValue,
@@ -75,7 +78,7 @@ struct DashboardRow {
                  bool greyableValue = false, unsigned portValue = 0,
                  const char *columnValue = nullptr, const char *unlessValue = nullptr,
                  bool storeAsBooleanValue = false,
-                 bool holdsOffValue = false)
+                 bool holdsOffValue = false, bool describedOnlyValue = false)
         : id(idValue), section(sectionValue), category(categoryValue), key(keyValue),
           kind(kindValue), minimum(minimumValue), maximum(maximumValue),
           titleKey(titleKeyValue), title(titleValue),
@@ -83,7 +86,8 @@ struct DashboardRow {
           choices(choicesValue), choiceCount(choiceCountValue),
           greyable(greyableValue), port(portValue), column(columnValue),
           unless(unlessValue),
-          storeAsBoolean(storeAsBooleanValue), holdsOff(holdsOffValue) {}
+          storeAsBoolean(storeAsBooleanValue), holdsOff(holdsOffValue),
+          describedOnly(describedOnlyValue) {}
 };
 
 const Choice kGameGenreChoices[] = {
@@ -130,6 +134,15 @@ const Choice kDigitalOutputChoices[] = {
     {"auto", "srv.lgs.soundOutputDigital.auto", "Auto"},
     {"pcm", "srv.lgs.soundOutputDigital.pcm", "PCM"},
     {"passThrough", "srv.lgs.soundOutputDigital.passThrough", "Pass Through"},
+};
+// Hours as text. LG counts 4 as 3 hours 45 minutes and the others in full
+// (upstream Glasshouse #2558, a C2 on webOS 9.2.2 and a B8 on 4.4.3).
+const Choice kAutoPowerOffChoices[] = {
+    {"0", "common.off", "Off"},
+    {"2", "srv.lgs.autoPowerOff.h2", "2 hours"},
+    {"4", "srv.lgs.autoPowerOff.h4", "4 hours"},
+    {"6", "srv.lgs.autoPowerOff.h6", "6 hours"},
+    {"8", "srv.lgs.autoPowerOff.h8", "8 hours"},
 };
 // The only times LG's menu offers; any other value stored switches the screen saver off.
 const Choice kScreenSaverTimerChoices[] = {
@@ -277,6 +290,12 @@ const DashboardRow kDashboardRows[] = {
     {"ipControl", "devices", "option", "enableIpControl", Kind::Switch, 0, 0,
      "srv.lgs.ipControl", "IP control", "srv.lgs.ipControl.desc",
      "Lets home automation systems control the TV over the network with LG's own protocol. Off unless something needs it."},
+
+    {"autoPowerOff", "timers", "time", "automaticStandBy", Kind::Choice, 0, 0,
+     "srv.lgs.autoPowerOff", "Auto power off", "srv.lgs.autoPowerOff.desc",
+     "LG's own setting: switches the TV off after this long without the remote being used, even while something is playing. The TV shows a message five minutes before.",
+     kAutoPowerOffChoices, sizeof(kAutoPowerOffChoices) / sizeof(kAutoPowerOffChoices[0]),
+     false, 0, nullptr, nullptr, false, false, true},
 
     // The Control tab's own switch, here so that a settings backup carries it.
     {"lgLogo", "display", "other", "lgLogoDisplay", Kind::Switch, 0, 0,
@@ -453,6 +472,26 @@ Json descriptionFor(const Json &descriptions, const std::string &key) {
     return Json();
 }
 
+bool shownByTv(const Json &description) {
+    return description.isObject() && description["ui"]["visible"].boolean(true);
+}
+
+// The values a description offers now. Most firmware gives them as arrayExt;
+// some gives a plain array.
+Json offeredValues(const Json &description) {
+    Json offered = Json::array();
+    for (const Json &item : description["values"]["arrayExt"].items())
+        if (item["visible"].boolean(true) && item["active"].boolean(true))
+            offered.add(item);
+    if (!description["values"]["arrayExt"].isArray())
+        for (const Json &plain : description["values"]["array"].items()) {
+            Json item = Json::object();
+            item.set("value", plain);
+            offered.add(item);
+        }
+    return offered;
+}
+
 Json choiceRows(const Choice *choices, size_t choiceCount, const Json &value,
                 const Json &descriptionValues) {
     Json result = Json::array();
@@ -487,7 +526,11 @@ Json choiceRows(const Choice *choices, size_t choiceCount, const Json &value,
     if (!known) {
         Json row = Json::object();
         row.set("value", value);
-        row.set("label", Json::text(jsString(value)));
+        std::string label = jsString(value);
+        for (size_t index = 0; index < choiceCount; ++index)
+            if (sameValue(Json::text(choices[index].value), value))
+                label = say::msg(choices[index].labelKey, choices[index].label);
+        row.set("label", Json::text(label));
         result.add(row);
     }
     return result;
@@ -526,7 +569,11 @@ Json dashboardRow(const DashboardRow &definition, const Json &settings,
         row.set("value", value);
     }
 
-    const Json descriptionValues = description["values"];
+    Json descriptionValues = description["values"];
+    if (definition.describedOnly) {
+        descriptionValues = Json::object();
+        descriptionValues.set("arrayExt", offeredValues(description));
+    }
     if (definition.kind == Kind::Choice) {
         row.set("choices", choiceRows(definition.choices, definition.choiceCount,
                                        value, descriptionValues));
@@ -647,6 +694,7 @@ LgSettingWrite lgSettingWrite(const Json &value) {
     write.category = row->category;
     write.key = row->key;
     write.greyable = row->greyable;
+    write.describedOnly = row->describedOnly;
     write.error = say::msg("srv.lgsettings.badValue", "That value is not one this setting takes");
     // A switch takes `on`; any other row takes `value`.
     const Json selected = value.has("on") ? Json::flag(value["on"].isBoolean() && value["on"].boolean())
@@ -676,6 +724,15 @@ LgSettingWrite lgSettingWrite(const Json &value) {
     write.valid = true;
     write.error.clear();
     return write;
+}
+
+bool lgSettingOffered(const LgSettingWrite &write, const Json &description) {
+    if (!shownByTv(description) || description["key"].string() != write.key)
+        return false;
+    for (const Json &choice : offeredValues(description).items())
+        if (sameValue(choice["value"], write.storedValue))
+            return true;
+    return false;
 }
 
 int shortScreenSaverMinutes(const Json &value) {
@@ -854,6 +911,10 @@ Json lgSettingsResponse(const std::vector<std::string> &sections,
             const Json settings = settingsNow[definition.category];
             if (!settings.has(definition.key) ||
                 (definition.unless && settings.has(definition.unless)))
+                continue;
+            if (definition.describedOnly &&
+                !shownByTv(descriptionFor(descriptionsByCategory[definition.category],
+                                          definition.key)))
                 continue;
             rows.add(dashboardRow(definition, settings,
                                   descriptionsByCategory[definition.category]));

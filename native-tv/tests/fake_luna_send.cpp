@@ -918,6 +918,28 @@ int main(int argc, char **argv) {
         }
         reply.set("returnValue", Json::flag(true));
         reply.set(points ? "launchPoints" : "apps", list);
+    } else if (!environment("NATIVETV_FAKE_TIME_DESCRIPTIONS_FILE").empty() &&
+               uri == "com.webos.service.settings/getSystemSettingDesc" &&
+               callPayload["category"].string() == "time") {
+        // What the TV says of its timer settings, in a file a test rewrites between calls;
+        // without the file the TV refuses the question.
+        const Json described = readJsonFile(environment("NATIVETV_FAKE_TIME_DESCRIPTIONS_FILE"));
+        reply.set("returnValue", Json::flag(described.isArray()));
+        if (described.isArray())
+            reply.set("results", described);
+    } else if (mode == "emulator" && callPayload["category"].string() == "time" &&
+               (uri == "com.webos.service.settings/getSystemSettings" ||
+                uri == "com.webos.service.settings/setSystemSettings")) {
+        // scripts/emulate-tv.js: the time settings, kept in a file it writes at start.
+        const std::string storedPath = environment("NATIVETV_FAKE_TIME_SETTINGS_FILE");
+        Json stored = readJsonFile(storedPath);
+        for (const std::string &key : callPayload["settings"].keys())
+            stored.set(key, callPayload["settings"][key]);
+        if (callPayload["settings"].isObject())
+            writeJsonFile(storedPath, stored);
+        else
+            reply.set("settings", stored);
+        reply.set("returnValue", Json::flag(true));
     } else if (mode == "emulator" && uri == "com.webos.service.eim/getAllInputStatus") {
         // scripts/emulate-tv.js: a console on HDMI 1, nothing on HDMI 2 to 4.
         Json devices = Json::array();

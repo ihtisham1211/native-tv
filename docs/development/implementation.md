@@ -1516,7 +1516,7 @@ restart checks again, once.
 ## Settings backups
 
 `service/backup` makes a JSON file of the LG settings `lg_settings`
-has rows for, in its promotions, sound, devices and hdmi sections, and of an
+has rows for, in its promotions, sound, devices, hdmi and timers sections, and of an
 allowlist of Native Tv's own settings. A restore reads the TV's rows first and
 sets, through `lgsettings.set`, only those this TV has, that differ, whose
 value it offers (its choices and ranges are narrowed per TV) and that LG does

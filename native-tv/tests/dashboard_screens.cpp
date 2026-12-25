@@ -225,6 +225,18 @@ void models() {
                   group.key == "apps" || group.key == "options",
               "A loaded section tells a few words of itself");
     }
+    // LG's Auto power off is a stepper under Timers, also on a TV that has none of the others.
+    {
+        const Json stats = Json::parse(
+            R"({"ok":true,"lgSettings":[{"id":"autoPowerOff","section":"timers","type":"choice",)"
+            R"("title":"Auto power off","desc":"","value":"8","choices":[{"value":"0","label":"Off"},)"
+            R"({"value":"8","label":"8 hours"}]}]})");
+        const std::string text = describe(settingPages("options", dashboardRows("options", stats, caps)));
+        check(text.find("Timers") != std::string::npos &&
+                  text.find("Auto power off") != std::string::npos &&
+                  text.find("8 hours") != std::string::npos,
+              "Auto power off reads 8 hours under Timers");
+    }
     snapshot("rows-privacy-consents",
              describe(settingPages("privacy",
                                    dashboardRows("privacy", data["privacy"], caps, "consents"))));

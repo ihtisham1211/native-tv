@@ -2154,3 +2154,11 @@ repeated them on a TV.
 - **The panel service can answer empty just after start** (its #1901).
   `getOledCellInfo` and `getOledTconInfo` then have no cell or a placeholder, so
   they are asked again.
+- **Auto power off is `time.automaticStandBy`** (its #2558; a C2 on webOS 9.2.2
+  and a B8 on 4.4.3, both European). Hours as text: `"0"`, `"2"`, `"4"`, `"6"` or
+  `"8"`. `nopd` runs it from `/etc/palm/nop-conf.json`, with a toast 5 minutes and
+  an alert 1 minute before `tvpower` `powerOff`, and took each value written with
+  `setSystemSettings` within 3 seconds. `4` ends 15 minutes early; `0` matches no
+  policy. `com.webos.service.nop/getTimerInfo {"subscribe":true}` lists the timers
+  running. The policies need home mode, and hotel mode off; in Active Standby the
+  C2 ran none.

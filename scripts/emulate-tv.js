@@ -176,6 +176,19 @@ async function main() {
   fs.writeFileSync(path.join(system, 'tmp/snapshots/plex/snap.jpg'), dummyJpg);
 
 
+  // LG's timers: off, with Auto power off at 4 hours as a B8 had it.
+  const timeSettings = path.join(root, 'time-settings.json');
+  const timeDescriptions = path.join(root, 'time-descriptions.json');
+  fs.writeFileSync(timeSettings, JSON.stringify({
+    onTimerEnable: 'off', onTimerHour: '7', onTimerMinute: '0', onTimerWeekday: '0',
+    offTimerEnable: 'off', offTimerHour: '23', offTimerMinute: '0', offTimerWeekday: '0',
+    automaticStandBy: '4'
+  }));
+  fs.writeFileSync(timeDescriptions, JSON.stringify([{
+    key: 'automaticStandBy', ui: { visible: true, active: true },
+    values: { arrayExt: ['0', '2', '4', '6', '8'].map(value => ({ value, visible: true, active: true })) }
+  }]));
+
   // Config with full controls enabled
   const cfg = path.join(dataDir, 'config.json');
   fs.writeFileSync(cfg, JSON.stringify({
@@ -229,6 +242,8 @@ async function main() {
       TVWEB_LUNA_SEND: fakeLuna,
       NATIVETV_FAKE_LUNA_MODE: 'emulator',
       NATIVETV_FAKE_LUNA_APPS: JSON.stringify(APPS),
+      NATIVETV_FAKE_TIME_SETTINGS_FILE: timeSettings,
+      NATIVETV_FAKE_TIME_DESCRIPTIONS_FILE: timeDescriptions,
       TVWEB_DATA_DIR: dataDir,
       TVWEB_STATS_SYSTEM_JSON: path.join(root, 'native-system.json')
     })

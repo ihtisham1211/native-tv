@@ -23,6 +23,9 @@ struct LgSettingWrite {
     // and drops the record for an on.
     bool switchedOn = false;
     bool holdsOff = false;
+    // The TV's own description decides whether the row, and the value, may be
+    // written: the caller asks for it fresh and checks lgSettingOffered.
+    bool describedOnly = false;
 };
 
 // A row whose off is put back after LG's start-up switches it on again, with
@@ -42,6 +45,11 @@ LgSettingWrite lgGameSettingWrite(const Json &value);
 // Any dashboard or Game Optimizer row: the value the TV takes for the
 // {id, on|value} a control request carries, validated against the row.
 LgSettingWrite lgSettingWrite(const Json &value);
+
+// Whether the TV's description of a describedOnly row shows it and lists the
+// value among those it offers. False for a description that is missing or of
+// another key.
+bool lgSettingOffered(const LgSettingWrite &write, const Json &description);
 
 // Convert a backup value into LG's stored value for a setting currently
 // reported by the TV. The current dashboard row supplies firmware-specific
