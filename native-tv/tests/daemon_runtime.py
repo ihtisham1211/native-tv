@@ -8805,6 +8805,85 @@ class DaemonRuntimeTests(unittest.TestCase):
                             process.kill()
                             process.communicate(timeout=3)
 
+    def test_native_remote_keys_survive_a_start_with_an_updated_filter(self):
+        keys = {"guide": "com.webos.app.hdmi1"}
+        binary = Path(sys.argv[1]).resolve()
+        fakeLuna = binary.parent / "native-fake-luna-send"
+        publicPort = unused_port_pair()
+        nodePort = unused_port_pair((publicPort, publicPort + 1))
+        with tempfile.TemporaryDirectory(prefix="nativetv-saved-keys-") as folder:
+            root = Path(folder)
+            dataRoot = root / "data"
+            (dataRoot / "native").mkdir(parents=True)
+            systemRoot = root / "system"
+            assets = root / "assets"
+            assets.mkdir()
+            for path, text in (
+                    ("etc/issue", "webOS TV 9.2.2\n"),
+                    ("usr/lib/qt5/qml/KeyFilters/lg-keys.js", "WebOS.Key_webOS_TVGuide\n")):
+                (systemRoot / path).parent.mkdir(parents=True, exist_ok=True)
+                (systemRoot / path).write_text(text)
+            (dataRoot / "home.json").write_text(json.dumps({"enabled": False}))
+            # The filter on the TV is an earlier release's.
+            remoteKeys = dataRoot / "remotekeys.json"
+            remoteKeys.write_text(json.dumps({"keys": keys}))
+            installed = dataRoot / "remotekeys-filter.js"
+            installed.write_text("// an earlier filter\n")
+            (dataRoot / "native/remotekeys-filter.js").write_text("// this release's filter\n")
+            chain = root / "filter-chain.json"
+            chain.write_text(json.dumps([
+                {"file": str(installed), "handler": "handleNativeTvKeys"},
+                {"file": "/lg.js", "handler": "handleHotkeys"}]))
+            config = root / "config.json"
+            config.write_text(json.dumps({
+                "host": "127.0.0.1", "port": publicPort, "token": "key-holds-token",
+                "allowControl": True}))
+            details = root / "luna-details.jsonl"
+            environment = os.environ.copy()
+            environment["TVWEB_LUNA_SEND"] = str(fakeLuna)
+            environment["TVWEB_DATA_DIR"] = str(dataRoot)
+            environment["TVWEB_PROXY_SECRET"] = "saved-keys-secret-0123456789abcdef"
+            environment["TVWEB_NATIVE_HOME_ORCH"] = "1"
+            environment["NATIVETV_FAKE_LUNA_MODE"] = "home-startup-route"
+            environment["NATIVETV_FAKE_LUNA_DETAILS"] = str(details)
+            environment["NATIVETV_FAKE_HOME_STARTUP_CHAIN"] = str(chain)
+            process = subprocess.Popen(
+                [str(binary), "--config", str(config), "--heartbeat",
+                 str(root / "tvweb.beat"), "--workers", "4", "--listen",
+                 "--node-port", str(nodePort), "--assets-root", str(assets),
+                 "--system-root", str(systemRoot)],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                env=environment)
+
+            def writes():
+                if not details.exists():
+                    return []
+                return [call["payload"]["configs"]
+                        for call in map(json.loads, details.read_text().splitlines())
+                        if call["uri"] == "com.webos.service.config/setConfigs"]
+
+            output = ""
+            try:
+                deadline = time.monotonic() + 12
+                while len(writes()) < 3 and time.monotonic() < deadline and process.poll() is None:
+                    time.sleep(0.05)
+            finally:
+                if process.poll() is None:
+                    process.send_signal(signal.SIGTERM)
+                try:
+                    output, _ = process.communicate(timeout=6)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    output, _ = process.communicate(timeout=3)
+            self.assertEqual(installed.read_text(), "// this release's filter\n", output)
+            made = writes()
+            self.assertEqual(made[0], {"nativetv.remoteKeys": {"keys": keys}}, output)
+            # Taken out and put back, first, so that the compositor loads the new file.
+            chains = [write["com.webos.surfacemanager.keyFilters"] for write in made[1:3]]
+            self.assertEqual([[entry["file"] for entry in entries] for entries in chains],
+                             [["/lg.js"], [str(installed), "/lg.js"]], output)
+            self.assertEqual(json.loads(remoteKeys.read_text())["keys"], keys)
+
     def _home_world(self, root, publicPort, token, secret, mode, probeExit=0, nativeClient=None):
         """The files and scripts of a TV that can take LG's Home's place (webOS 11.2, as the lifecycle test has it),
         and the daemon's environment against the stand-in luna-send."""
@@ -12709,6 +12788,8 @@ class DaemonRuntimeTests(unittest.TestCase):
             self.assertEqual(restored.returncode, 0,
                              restored.stdout + restored.stderr)
             self.assertFalse((dataRoot / "remotekeys.json").exists())
+            self.assertFalse((dataRoot / "remotekeys.json.last-good").exists(),
+                             "the recovery copy would bring the keys back at the next start")
             self.assertFalse((dataRoot / "remotekeys-filter.js").exists())
             restoreWrites = [json.loads(line)["payload"]["configs"]
                              for line in details.read_text().splitlines()

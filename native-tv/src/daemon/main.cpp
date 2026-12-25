@@ -298,10 +298,12 @@ bool restoreJavaScriptRemoteKeys(CommandPolicyExecutor &policy,
         return false;
     }
 
-    if (unlink(mapPath.c_str()) != 0 && errno != ENOENT) {
-        error = "could not remove the saved remote-key map";
-        return false;
-    }
+    // The recovery copy too, or the next start reads the keys back from it.
+    for (const std::string &path : {mapPath, mapPath + ".last-good"})
+        if (unlink(path.c_str()) != 0 && errno != ENOENT) {
+            error = "could not remove the saved remote-key map";
+            return false;
+        }
 
     Json mapValue = Json::object();
     mapValue.set("keys", Json::object());
