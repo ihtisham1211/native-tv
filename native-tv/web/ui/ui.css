@@ -513,6 +513,9 @@ dialog[open]::backdrop { opacity: 1; }
 .empty-note { padding: 16px 0; }
 .app-ic { width: 38px; height: 38px; flex: none; border-radius: var(--shape-sm); object-fit: contain; background: var(--c-surface-container-highest); }
 .root-badge { min-height: 20px; padding: 0 8px; vertical-align: middle; }
+.usb-sockets { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.usb-sockets .prot-desc { flex: 0 0 100%; }
+.usb-sockets label { display: flex; align-items: center; gap: 8px; }
 .tools-clear { margin-top: 12px; }
 button.pill.busy:disabled { opacity: 1; }
 button.pill.busy[style*="--p"] { background: linear-gradient(90deg, var(--c-primary-container) var(--p), var(--c-surface-container-highest) var(--p)); box-shadow: none; color: var(--c-on-surface); }

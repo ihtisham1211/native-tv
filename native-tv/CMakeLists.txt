@@ -65,6 +65,7 @@ add_library(nativetv_daemon src/daemon/app_tile_manager.cpp
   src/daemon/daily_backup_scheduler.cpp src/daemon/game_frame_rate.cpp
   src/daemon/home_boot_manager.cpp
   src/daemon/home_crash_breaker.cpp
+  src/daemon/usb_power.cpp
   src/daemon/home_orchestrator.cpp
   src/daemon/home_probe_gate.cpp
   src/daemon/home_restore_manager.cpp
@@ -768,6 +769,13 @@ if(BUILD_TESTING)
   add_test(NAME native-tvwebctl-scope COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/tvwebctl_scope_test.sh
            ${CMAKE_CURRENT_SOURCE_DIR}/lifecycle/tvwebctl)
   set_tests_properties(native-tvwebctl-scope PROPERTIES TIMEOUT 60)
+  add_executable(native-usb-power-tests tests/usb_power.cpp)
+  target_link_libraries(native-usb-power-tests PRIVATE nativetv_daemon)
+  target_compile_options(native-usb-power-tests PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME native-usb-power COMMAND native-usb-power-tests)
+  # tvwebctl's restore of the sockets, on files of its own; runs anywhere.
+  add_test(NAME native-tvwebctl-usb COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/tvwebctl_usb_test.sh
+           ${CMAKE_CURRENT_SOURCE_DIR}/lifecycle/tvwebctl)
   add_executable(native-services-keeper-tests tests/services_keeper.cpp)
   target_link_libraries(native-services-keeper-tests PRIVATE nativetv_daemon)
   target_compile_options(native-services-keeper-tests PRIVATE -Wall -Wextra -Werror)

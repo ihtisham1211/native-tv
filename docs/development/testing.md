@@ -342,6 +342,10 @@ the 0.4 s reuse, the early (`fast=1`)
 read, and how expire, clear, forget and the volume refusal are taken. `native-tv/tests/retired_files.cpp` runs the start-up removal of files earlier releases
 installed (two cases on temporary folders).
 
+`native-usb-power` (`tests/usb_power.cpp`) runs the power of the USB sockets on fake `/etc` and `/sys` trees of a C2 and
+two C1s: off by default without a question to LG's library or a write, a device in use never cut, only sockets turned off here
+turned on, nothing turned off in a server's first minute, and a refusal for each reading that differs. No TV has run it.
+
 `native-services-keeper` (`tests/services_keeper.cpp`) runs what the daemon does for switched-off background services besides
 the toggle, on a fake root with scripted programs: at start, dropping the retired ids, removing the old init script, lifting the
 masks, binding the stubs and rewriting the boot hook, and the five-minute stop of a switched-off service found
@@ -611,6 +615,8 @@ computer's own `tar` makes a bundle whose entries are all root's.
 against stand-in `systemd-run` and `start-stop-daemon`: on a TV they run once, under
 `systemd-run --scope` after a probe, and they run where they are off a TV, where
 `systemd-run` is missing or refuses, inside a scope already, and for `stop` and `status`.
+`tvwebctl_usb_test.sh` (`native-tvwebctl-usb`, any computer) runs `stop` with no daemon: the USB
+sockets noted as turned off have power again, and no other GPIO is written to.
 `scripts/build-ipk.py
 --native-build native-tv/build-webos` includes the shared runtime payload;
 the packager defaults to `native-tv/build-webos` and fails when it is missing. The TV check

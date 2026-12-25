@@ -3255,6 +3255,36 @@
                   </button>
                 </div>
               </div>
+              <div class="prot-row" id="exp-usbpower-row" hidden>
+                <div class="prot-main">
+                  <div class="prot-title" data-t="adv.usbPower">USB power</div>
+                  <div
+                    class="prot-desc"
+                    data-t="server.experimental.usbPower.short"
+                  >
+                    Allows switching off the TV&rsquo;s USB sockets, on the
+                    Advanced tab.
+                  </div>
+                  <div
+                    class="prot-desc"
+                    data-t="server.experimental.usbPower.warn"
+                  >
+                    Measured by Glasshouse on this model&rsquo;s board, and not
+                    tried on a TV with Native Tv. It writes to the switch of
+                    each socket&rsquo;s power, which LG has no setting for.
+                  </div>
+                </div>
+                <div class="prot-status">
+                  <button
+                    type="button"
+                    class="pill sw idle"
+                    id="exp-usbpower"
+                    onclick="setUsbPower('setUsbPowerAllowed', !this.dataset.on)"
+                  >
+                    &mdash;
+                  </button>
+                </div>
+              </div>
               <div class="prot-row" id="exp-screensaver-row" hidden>
                 <div class="prot-main">
                   <div
@@ -3694,6 +3724,39 @@
                 &mdash;
               </button>
             </div>
+          </div>
+          <div class="prot-row" id="row-usbpower" hidden>
+            <div class="prot-main">
+              <div class="prot-title" data-t="adv.usbPower">USB power</div>
+              <div class="prot-desc" data-t="adv.usbPower.desc">
+                Experimental. Switches off the TV&rsquo;s USB sockets, for a
+                light or a charger plugged into one. A socket with a drive, a
+                keyboard or anything else the TV is using stays on; one plugged
+                into a socket that is off is not seen.
+              </div>
+            </div>
+            <div class="prot-status">
+              <select
+                class="pill-sel"
+                id="sel_usbpower"
+                aria-label="USB power"
+                data-t-aria-label="adv.usbPower"
+                onchange="setUsbPower('setUsbPowerMode', this.value)"
+              >
+                <option value="on" data-t="common.on">On</option>
+                <option value="standby" data-t="adv.usbPower.standby">
+                  Off while the TV is off
+                </option>
+                <option value="off" data-t="common.off">Off</option>
+              </select>
+            </div>
+            <div
+              class="usb-sockets"
+              id="usb-sockets"
+              role="group"
+              aria-label="Sockets to switch"
+              data-t-aria-label="adv.usbPower.sockets"
+            ></div>
           </div>
         </div>
 </article>

@@ -170,6 +170,34 @@ async function main() {
     fs.writeFileSync(path.join(system, 'var/luna/preferences/paneltype_oled'), '');
   }
 
+  // The C2's USB sockets as Glasshouse read them, with a phone in USB 1 and a drive in
+  // USB 3, and a stand-in for the Python that asks LG's library for the switches.
+  if (model === 'c2') {
+    const usbFiles = {
+      '/etc/usb_port_map_o22.conf': JSON.stringify({
+        usbInfoString: [{ super: '6-1', high: '5-1', full: '5-1' }, { super: '0-0', high: '7-1', full: '8-1' },
+          { super: '4-1', high: '3-1', full: '3-1' }, { super: '2-1', high: '1-1', full: '1-1' }],
+        'built-in': [{ super: '2-1', high: '1-1', full: '1-1' }]
+      }),
+      '/usr/bin/python3': '#!/bin/sh\nprintf "1:97\\n2:22\\n3:44\\n"\n',
+      '/sys/bus/usb/devices/1-1/idVendor': '043e\n',
+      '/sys/bus/usb/devices/5-1/idVendor': '18d1\n',
+      '/sys/bus/usb/devices/4-1/idVendor': '0781\n'
+    };
+    for (const gpio of [97, 22, 44]) {
+      usbFiles[`/sys/class/gpio/gpio${gpio}/direction`] = 'out\n';
+      usbFiles[`/sys/class/gpio/gpio${gpio}/value`] = '1\n';
+    }
+    for (const f of Object.keys(usbFiles)) {
+      fs.mkdirSync(path.dirname(path.join(system, f)), { recursive: true });
+      fs.writeFileSync(path.join(system, f), usbFiles[f]);
+    }
+    fs.chmodSync(path.join(system, 'usr/bin/python3'), 0o755);
+    fs.mkdirSync(path.join(system, 'var/run'), { recursive: true });
+    fs.mkdirSync(path.join(system, 'sys/bus/usb/devices/4-1:1.0'));
+    fs.symlinkSync('../../drivers/usb-storage', path.join(system, 'sys/bus/usb/devices/4-1:1.0/driver'));
+  }
+
   const dummyJpg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
   fs.writeFileSync(path.join(system, 'tmp/snapshots/netflix/snap.jpg'), dummyJpg);
   fs.writeFileSync(path.join(system, 'tmp/snapshots/youtube/snap.jpg'), dummyJpg);

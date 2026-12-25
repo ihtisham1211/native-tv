@@ -55,6 +55,7 @@ class HomeScreenManager;
 class HomeTakeoverLifecycleManager;
 class ScreensaverManager;
 class TvAppManager;
+class UsbPower;
 class ScreensaverControl;
 class StatsCollector;
 class HomeOrchestrator;
@@ -167,6 +168,8 @@ class HttpFrontDoor {
     // daemon's main scope, so it hands the front door their accessors.
     void setStatusProviders(std::function<Json()> ntp, std::function<Json()> syslog);
     void setTvAppManager(TvAppManager *manager) { tvAppManager_ = manager; }
+    // Without one the USB sockets' power is not offered.
+    void setUsbPower(UsbPower *power) { usbPower_ = power; }
     // Whether GitHub has a newer release: the Server tab's Check button, and
     // the opt-in daily check (checkReleaseIfDue, run hourly).
     void setReleaseChecker(service::ReleaseChecker *checker) { releaseChecker_ = checker; }
@@ -501,6 +504,7 @@ class HttpFrontDoor {
     EventLoop *eventLoop_;
     VolumeCeilingEnforcer *volumeCeilingEnforcer_;
     TvAppManager *tvAppManager_ = nullptr;
+    UsbPower *usbPower_ = nullptr;
     mutable std::unique_ptr<ScreensaverControl> screensaverControl_;
     mutable std::once_flag screensaverControlOnce_;
     mutable std::unique_ptr<StatsCollector> statsCollector_;

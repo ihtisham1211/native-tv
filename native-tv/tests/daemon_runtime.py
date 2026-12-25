@@ -11811,6 +11811,49 @@ class DaemonRuntimeTests(unittest.TestCase):
                 self.assertNotIn("allowOnWebos10", saved())
                 self.assertEqual(saved()["mqtt"], {"host": "keep.example"})
 
+                # USB power: a C2's sockets, as Glasshouse read them. Nothing is switched before the
+                # experimental switch is on, and switching that off gives the power back.
+                system = root / "system"
+                self.assertIsNone(control("setReleaseCheck", False)[1]["usbPower"], "not on this TV")
+                self.assertFalse(control("setUsbPowerAllowed", True)[1]["ok"])
+                (system / "etc").mkdir(parents=True, exist_ok=True)
+                usbMap = system / "etc/usb_port_map_o22.conf"
+                usbMap.write_text(json.dumps({
+                    "usbInfoString": [{"super": "6-1", "high": "5-1"}, {"high": "7-1", "full": "8-1"},
+                                      {"super": "4-1", "high": "3-1"}, {"super": "2-1", "high": "1-1"}],
+                    "built-in": [{"super": "2-1", "high": "1-1"}]}))
+                (system / "sys/bus/usb/devices/usb1").mkdir(parents=True)
+                (system / "var/run").mkdir(parents=True, exist_ok=True)
+                (system / "usr/bin").mkdir(parents=True, exist_ok=True)
+                python = system / "usr/bin/python3"
+                python.write_text("#!/bin/sh\n[ -z \"$LD_LIBRARY_PATH\" ] && printf '1:97\\n2:22\\n3:44\\n'\n")
+                python.chmod(0o755)
+                switches = [system / ("sys/class/gpio/gpio%d" % n) for n in (97, 22, 44)]
+                for switch in switches:
+                    switch.mkdir(parents=True)
+                    (switch / "direction").write_text("out\n")
+                    (switch / "value").write_text("1\n")
+
+                def usbPowered():
+                    return "".join((switch / "value").read_text()[0] for switch in switches)
+
+                self.assertEqual(control("setReleaseCheck", False)[1]["usbPower"],
+                                 {"allowed": False, "mode": "on", "sockets": []})
+                self.assertFalse(control("setUsbPowerMode", "off")[1]["ok"])
+                self.assertEqual(usbPowered(), "111")
+                result = control("setUsbPowerAllowed", True)[1]
+                self.assertTrue(result["ok"], result)
+                self.assertEqual([s["n"] for s in result["usbPower"]["sockets"]], [1, 2, 3])
+                self.assertTrue(control("setUsbPowerSockets", [2])[1]["ok"])
+                self.assertEqual(control("setUsbPowerMode", "off")[1]["usbPower"]["mode"], "off")
+                self.assertEqual(usbPowered(), "101")
+                self.assertEqual((system / "var/run/tvweb-usb-off").read_text(), "22\n")
+                self.assertEqual(saved()["usbPower"], {"mode": "off", "leftOut": [1, 3]})
+                self.assertFalse(control("setUsbPowerMode", "sometimes")[1]["ok"])
+                self.assertFalse(control("setUsbPowerAllowed", False)[1]["usbPower"]["allowed"])
+                self.assertEqual(usbPowered(), "111")
+                self.assertFalse((system / "var/run/tvweb-usb-off").exists())
+
                 # Tile hiding: held back until allowed, and not from the Homebrew Channel.
                 result = control("setTileHidingAllowed", False)[1]
                 self.assertFalse(result["allowTileHiding"])
