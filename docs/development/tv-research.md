@@ -2153,6 +2153,24 @@ repeated them on a TV.
   has the kernel run modprobe for its driver: 1.6 times a second on a B8 and 1.2
   on a C2 with a retry every 5 s. `/sys/class/input` lists only the devices
   there are.
+- **Each USB socket's 5 V has a switch, a GPIO** (its #2563, #2591, #2637, #2689):
+  1 is on, 0 is off, all exported in `/sys/class/gpio`. LG's `libdile_gpio.so.1`
+  gives the number by name, `GPIO_WR_USB1_CTRL` to `GPIO_WR_USB3_CTRL`, through
+  `DILE_GPIO_Initialize()` and `DILE_GPIO_GetGPIOPortNum(name, int *)`. What the
+  library itself does to answer was not looked into. LG's device manager writes
+  the same switches, and powers the sockets as the TV wakes.
+
+  | | USB 1 | USB 2 | USB 3 | The TV's own Wi-Fi and Bluetooth |
+  | --- | --- | --- | --- | --- |
+  | C2, webOS 9.2.2 | 97: `5-1`, `6-1` | 22: `7-1`, `8-1` | 44: `3-1`, `4-1` | `1-1`, `2-1` |
+  | OLED65C17LB (`O20_DVB`) and OLED65C1PUB (`O20_ATSC`), webOS 6.5.3 | 90: `4-1`, `8-1` | 95: `3-1`, `7-1` | 86: `2-1`, `6-1` | `5-1` |
+  | B8, webOS 4.4.3 | 90 | 95 | 14 | `generic-ehci.2` |
+
+  The C2's ports are in `/etc/usb_port_map_o22.conf`, in the order of the names;
+  the same file has another order for sets with a hub inside. The C1s and the B8
+  have no such file. On the C2 only 22 was switched, on the C1s all three, on the
+  B8 none. On the US C1 the full-speed ports of USB 2 and 3 (`7-1`, `6-1`) were not
+  looked at. Clearing a root hub's port power bit does not cut the 5 V.
 - **The panel service can answer empty just after start** (its #1901).
   `getOledCellInfo` and `getOledTconInfo` then have no cell or a placeholder, so
   they are asked again.

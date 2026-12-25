@@ -78,6 +78,7 @@ function renderServerStatus(d) {
       on: d.homeLayout.allowed, disabled: !writable
     });
   }
+  if (d.usbPower !== undefined) renderUsbPower(d.usbPower, writable);
   const ssRow = q('exp-screensaver-row');
   if (ssRow) {
     ssRow.hidden = !d.isWebos10;
@@ -576,6 +577,40 @@ async function restoreSavedBackup(name) {
     return backupMessage(t('server.backup.readFailed', 'Could not read that backup — {error}', { error: e.message }));
   }
   restoreBackupData(b);
+}
+
+// The experimental switch on this tab, and the Advanced tab's row once it is on.
+function renderUsbPower(usb, writable) {
+  q('exp-usbpower-row').hidden = !usb;
+  q('row-usbpower').hidden = !usb || !usb.allowed;
+  if (!usb) return;
+  updateToggle('exp-usbpower', {
+    cls: usb.allowed ? 'good' : 'idle',
+    label: usb.allowed ? t('common.on', 'On') : t('common.off', 'Off'),
+    on: usb.allowed, disabled: !writable
+  });
+  const mode = q('sel_usbpower');
+  mode.disabled = !writable;
+  mode.value = usb.mode;
+  const box = q('usb-sockets'), focused = box.contains(document.activeElement) && document.activeElement.value;
+  box.innerHTML = '<span class="prot-desc">' + esc(t('adv.usbPower.sockets', 'Sockets to switch')) + '</span>' + usb.sockets.map(s => {
+    const state = !s.chosen ? t('adv.usbPower.always', 'always on')
+      : s.inUse ? t('adv.usbPower.inUse', 'in use, stays on')
+      : s.on ? t('adv.usbPower.powered', 'has power') : t('adv.usbPower.unpowered', 'no power');
+    return '<label><input type="checkbox" value="' + s.n + '"' + (s.chosen ? ' checked' : '') + (writable ? '' : ' disabled') +
+      ' onchange="pickUsbSockets()">USB ' + s.n + ': ' + esc(state) + '</label>';
+  }).join('');
+  // The tick just made keeps the keyboard's focus.
+  if (focused) box.querySelector('input[value="' + focused + '"]').focus();
+}
+
+async function setUsbPower(action, value) {
+  const r = await sendCommand(action, value);
+  if (r && r.ok) renderServerStatus(r); else loadServerStatus();
+}
+
+function pickUsbSockets() {
+  setUsbPower('setUsbPowerSockets', Array.from(document.querySelectorAll('#usb-sockets input:checked'), i => Number(i.value)));
 }
 
 async function toggleExpScreensaver() {

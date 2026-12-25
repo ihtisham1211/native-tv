@@ -24,6 +24,7 @@
 #include "daemon/mqtt_publish_payload.hpp"
 #include "daemon/screensaver_manager.hpp"
 #include "daemon/tv_app_manager.hpp"
+#include "daemon/usb_power.hpp"
 #include "daemon/sam_rescan_manager.hpp"
 #include "daemon/game_frame_rate.hpp"
 #include "daemon/ha_entity_catalogue.hpp"
@@ -2380,6 +2381,8 @@ Json HttpFrontDoor::serverStatus() const {
         }
     }
     status.set("homeLayout", homeLayout);
+    // Null where the TV is not one of the boards this was tried on.
+    status.set("usbPower", usbPower_ ? usbPower_->status() : Json());
     status.set("prometheusEnabled", Json::flag(document["prometheus"]["enabled"].isBoolean() &&
                                                document["prometheus"]["enabled"].boolean()));
     // Whether films and series are on: the key itself is never sent back.
@@ -2696,6 +2699,16 @@ bool HttpFrontDoor::serverSettingControl(const std::string &action, const Json &
         std::string error;
         if (!ConfigStore(configPath_).setTopLevel(change, &error))
             return fail("could not save setting: " + error);
+        reloadNode();
+        return answer();
+    }
+    if (action == "setUsbPowerAllowed" || action == "setUsbPowerMode" ||
+        action == "setUsbPowerSockets") {
+        if (!usbPower_) return fail("no USB power configured");
+        const std::string error = action == "setUsbPowerAllowed" ? usbPower_->setAllowed(on)
+            : action == "setUsbPowerMode" ? usbPower_->setMode(value.string())
+                                          : usbPower_->setSockets(value);
+        if (!error.empty()) return fail(error);
         reloadNode();
         return answer();
     }
